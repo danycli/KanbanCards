@@ -1,8 +1,10 @@
 using Microsoft.Win32;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -30,6 +32,7 @@ public static class InstallerEngine
     public const string AppId = "KanbanCards";
     public const string AppExecutableName = "KanbanCards.exe";
     public const string UninstallerExecutableName = "uninstall.exe";
+    public const string ManifestFileName = "installed-files.txt";
     public static string AppVersion
     {
         get
@@ -163,24 +166,7 @@ public static class InstallerEngine
         progress?.Report((60, "Removing application files..."));
         await Task.Run(() =>
         {
-            if (Directory.Exists(installDir))
-            {
-                try
-                {
-                    // Delete files except current running uninstaller if still running
-                    var dirInfo = new DirectoryInfo(installDir);
-                    foreach (var file in dirInfo.GetFiles())
-                    {
-                        try { file.Delete(); } catch { }
-                    }
-                    foreach (var sub in dirInfo.GetDirectories())
-                    {
-                        try { sub.Delete(true); } catch { }
-                    }
-                    try { Directory.Delete(installDir, false); } catch { }
-                }
-                catch { }
-            }
+            RemoveInstalledFiles(installDir);
         });
 
         if (options.DeleteUserData)
@@ -199,12 +185,82 @@ public static class InstallerEngine
         progress?.Report((100, "Uninstallation completed."));
     }
 
-    private static void ExtractPayload(string targetDir, IProgress<(int percent, string message)>? progress)
+    /// <summary>
+    /// Removes what setup put into the folder and nothing else. The folder is the user's choice,
+    /// so it may be one that holds their own files as well.
+    /// </summary>
+    public static void RemoveInstalledFiles(string installDir)
+    {
+        if (!Directory.Exists(installDir)) return;
+
+        var manifest = Path.Combine(installDir, ManifestFileName);
+        var files = ReadManifest(installDir);
+        if (files.Count == 0) files.UnionWith(ReadPayloadNames()); // Installed by a version that kept no list.
+        files.Add(UninstallerExecutableName);
+
+        var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in files)
+        {
+            if (ResolveInside(installDir, file) is not { } path) continue;
+            try { File.Delete(path); } catch { } // The running uninstaller cannot delete itself.
+            for (var folder = Path.GetDirectoryName(path); folder != null && ResolveInside(installDir, folder) != null; folder = Path.GetDirectoryName(folder))
+                folders.Add(folder);
+        }
+        try { File.Delete(manifest); } catch { }
+
+        // Deepest first; a folder that still holds anything stays.
+        foreach (var folder in folders.OrderByDescending(folder => folder.Length).Append(installDir))
+        {
+            try { Directory.Delete(folder, recursive: false); } catch { }
+        }
+    }
+
+    /// <summary>Remembers what was installed, together with files an earlier version left behind.</summary>
+    public static void WriteManifest(string installDir, IEnumerable<string> files)
+    {
+        var all = ReadManifest(installDir);
+        all.UnionWith(files);
+        File.WriteAllLines(Path.Combine(installDir, ManifestFileName), all.Order(StringComparer.OrdinalIgnoreCase));
+    }
+
+    private static HashSet<string> ReadManifest(string installDir)
+    {
+        var path = Path.Combine(installDir, ManifestFileName);
+        try
+        {
+            if (File.Exists(path))
+                return File.ReadAllLines(path).Where(line => !string.IsNullOrWhiteSpace(line)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+        catch (IOException) { }
+        return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static IEnumerable<string> ReadPayloadNames()
+    {
+        using var stream = OpenPayload();
+        if (stream == null) return Array.Empty<string>();
+        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+        return archive.Entries.Where(entry => entry.Name.Length > 0).Select(entry => entry.FullName).ToList();
+    }
+
+    /// <summary>Full path of a file below the folder, or null when the name points outside of it.</summary>
+    private static string? ResolveInside(string folder, string name)
+    {
+        var root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var path = Path.GetFullPath(Path.Combine(root, name));
+        return path.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? path : null;
+    }
+
+    private static Stream? OpenPayload()
     {
         var assembly = Assembly.GetExecutingAssembly();
-        var resourceName = System.Linq.Enumerable.FirstOrDefault(assembly.GetManifestResourceNames(), n => n.EndsWith("app.zip", StringComparison.OrdinalIgnoreCase))
-                           ?? "KanbanCards.Setup.app.zip";
-        using var stream = assembly.GetManifestResourceStream(resourceName);
+        var name = assembly.GetManifestResourceNames().FirstOrDefault(n => n.EndsWith("app.zip", StringComparison.OrdinalIgnoreCase));
+        return name == null ? null : assembly.GetManifestResourceStream(name);
+    }
+
+    private static void ExtractPayload(string targetDir, IProgress<(int percent, string message)>? progress)
+    {
+        using var stream = OpenPayload();
 
         if (stream != null)
         {
@@ -222,7 +278,8 @@ public static class InstallerEngine
                     continue;
                 }
 
-                var fullPath = Path.Combine(targetDir, entry.FullName);
+                var fullPath = ResolveInside(targetDir, entry.FullName)
+                    ?? throw new InvalidDataException($"The setup package contains an invalid path: {entry.FullName}");
                 Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
                 entry.ExtractToFile(fullPath, overwrite: true);
 
@@ -232,6 +289,7 @@ public static class InstallerEngine
                     progress?.Report((pct, $"Extracting: {entry.Name}"));
                 }
             }
+            WriteManifest(targetDir, archive.Entries.Where(entry => entry.Name.Length > 0).Select(entry => entry.FullName));
         }
         else
         {
@@ -247,9 +305,11 @@ public static class InstallerEngine
                 if (Directory.Exists(src) && File.Exists(Path.Combine(src, AppExecutableName)))
                 {
                     CopyDirectory(src, targetDir);
+                    WriteManifest(targetDir, Directory.GetFiles(src, "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(src, file)));
                     return;
                 }
             }
+            throw new InvalidOperationException("This setup file does not contain the application. Download it again.");
         }
     }
 
