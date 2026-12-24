@@ -1,3 +1,27 @@
+# KanbanCards v1.5.0 — A new look, and nothing gets lost
+
+## Updated
+
+- Redesigned the note editor: the text, checklist and tags scroll together, tags are chips, the checklist shows its progress, and lane, priority and due date sit in one panel. A due date now has a time.
+- Redesigned the board: cards carry their note color, lanes fill the window, overdue cards stand out, and a line shows where a dragged card will land.
+- Edge stack cards show lane, due time and checklist progress, and mark overdue cards even while the stack is closed.
+- Search also covers tags and checklist steps, and matches several words in any order.
+- Redesigned settings, reminders, prompts and notices in the same style. Every button has a name for screen readers.
+- A backup is made automatically on each day the board changed; the last seven are kept.
+
+## Fixed
+
+- Closing a new card no longer throws away its text without asking.
+- Text typed just before quitting or signing out of Windows is saved.
+- An open editor can no longer overwrite a lane, pin or reminder changed elsewhere, or bring back a deleted card.
+- A reminder stays until it is answered, waits while an app is full screen, and is not shown for finished cards.
+- Finished cards no longer count as overdue.
+- Moving a card stores its lane and position in one step.
+- Settings changed in two places no longer overwrite each other, and moving a slider no longer writes the file on every step.
+- Restoring a backup closes open editors first, so old text cannot be saved into the restored board.
+- An update without a checksum or a matching signature is refused.
+- Uninstalling removes only the files setup installed, not everything in the chosen folder.
+
 # KanbanCards v1.4.0 — Calm Kanban & Planning Tools
 
 ## Added
