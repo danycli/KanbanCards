@@ -137,7 +137,8 @@
                     <TextBox x:Name="DescBox" Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource SoftTextBoxStyle}" Background="#A6FFFFFF" BorderBrush="#55FFFFFF"
                              FontSize="{Binding EditorFontSize}" AcceptsReturn="True" AutomationProperties.Name="Note description"
-                             Foreground="#374151" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="12,12,12,12"/>
+                             Foreground="#374151" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                             VerticalContentAlignment="Top" Padding="14,12,14,14"/>
                 </Grid>
             </Grid>
 
@@ -165,20 +166,10 @@
                     <Border Grid.Column="1" Margin="8,0,0,0" Background="#A6FFFFFF" BorderBrush="#80FFFFFF"
                             BorderThickness="1" CornerRadius="8" Padding="3,0">
                         <DatePicker SelectedDate="{Binding DueDate, Mode=TwoWay}"
-                                    Background="Transparent" BorderBrush="Transparent" BorderThickness="0" Padding="4,2"
-                                    FontSize="11" Foreground="#334155" HorizontalAlignment="Stretch" VerticalContentAlignment="Center"
+                                    Style="{StaticResource ModernDatePickerStyle}"
+                                    HorizontalAlignment="Stretch" VerticalContentAlignment="Center"
                                     CalendarStyle="{Binding Color, Converter={StaticResource NoteColorToCalendarStyleConverter}}"
-                                    AutomationProperties.Name="Due date" ToolTip="Choose a due date from the calendar">
-                            <DatePicker.Resources>
-                                <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
-                                    <Setter Property="Background" Value="Transparent"/>
-                                    <Setter Property="Foreground" Value="#6366F1"/>
-                                    <Setter Property="Padding" Value="3"/>
-                                    <Setter Property="MinWidth" Value="26"/>
-                                    <Setter Property="MinHeight" Value="24"/>
-                                </Style>
-                            </DatePicker.Resources>
-                        </DatePicker>
+                                    AutomationProperties.Name="Due date" ToolTip="Choose a due date from the calendar"/>
                     </Border>
                 </Grid>
                 <CheckBox Content="Remind me on the due date" IsChecked="{Binding ReminderEnabled, Mode=TwoWay}"
