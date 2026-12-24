@@ -1,5 +1,7 @@
 using KanbanCards.Models;
 using KanbanCards.Services;
+using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
@@ -62,33 +64,23 @@ public class NoteItem : ViewModelBase
 
 public class EdgeStackViewModel : ViewModelBase
 {
+    private const int MaxVisible = 10;
     private readonly INoteService _noteService;
     private readonly IEditorService _editorService;
     private readonly ISettingsService _settingsService;
-    private ObservableCollection<Note> _allNotes = new();
+    private IReadOnlyList<Note> _allNotes = Array.Empty<Note>();
     private string _stackPosition = "Right";
     
     public ObservableCollection<NoteItem> VisibleNotes { get; } = new();
+
+    /// <summary>Raised after cards were added, removed or re-slotted, so the window can place them again.</summary>
+    public event Action? StackChanged;
 
     private bool _isExpanded;
     public bool IsExpanded
     {
         get => _isExpanded;
         set => SetProperty(ref _isExpanded, value);
-    }
-
-    private double _expandedWidth = 30;
-    public double ExpandedWidth
-    {
-        get => _expandedWidth;
-        set => SetProperty(ref _expandedWidth, value);
-    }
-
-    private Visibility _textVisibility = Visibility.Collapsed;
-    public Visibility TextVisibility
-    {
-        get => _textVisibility;
-        set => SetProperty(ref _textVisibility, value);
     }
 
     private int _scrollOffset = 0;
@@ -102,7 +94,6 @@ public class EdgeStackViewModel : ViewModelBase
     public Thickness NoteBorderThickness => IsLeft ? new Thickness(0, 1, 1, 1) : new Thickness(1, 1, 0, 1);
     public Point RenderTransformOrigin => IsLeft ? new Point(0, 0.5) : new Point(1, 0.5);
     public HorizontalAlignment PlusHorizontalAlignment => IsLeft ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-    public Thickness PlusMargin => IsLeft ? new Thickness(0, -4, 12, 0) : new Thickness(12, -4, 0, 0);
     public Thickness CollapsedAddMargin
     {
         get
@@ -144,23 +135,15 @@ public class EdgeStackViewModel : ViewModelBase
         
         _noteService.NotesChanged += () =>
         {
-            Application.Current?.Dispatcher.InvokeAsync(() => _ = LoadNotesAsync());
+            if (Application.Current != null) UiThread.Post(() => _ = LoadNotesAsync());
         };
 
-        _settingsService.SettingsChanged += () =>
-        {
-            Application.Current?.Dispatcher.InvokeAsync(() =>
-            {
-                var settings = _settingsService.LoadSettings();
-                ApplySettings(settings.StackPosition);
-            });
-        };
-        
         _ = LoadNotesAsync();
     }
 
     public void ApplySettings(string stackPosition)
     {
+        if (_stackPosition == stackPosition) return;
         _stackPosition = stackPosition;
         OnPropertyChanged(nameof(IsLeft));
         OnPropertyChanged(nameof(StackAlignment));
@@ -168,30 +151,32 @@ public class EdgeStackViewModel : ViewModelBase
         OnPropertyChanged(nameof(NoteBorderThickness));
         OnPropertyChanged(nameof(RenderTransformOrigin));
         OnPropertyChanged(nameof(PlusHorizontalAlignment));
-        OnPropertyChanged(nameof(PlusMargin));
         UpdateVisibleNotes();
     }
 
     public async Task LoadNotesAsync()
     {
-        var notes = (await _noteService.GetAllNotesAsync())
-            .Where(note => note.Status != NoteStatus.Done && !note.IsArchived)
-            .ToList();
-        _allNotes = new ObservableCollection<Note>(notes);
-        int maxOffset = Math.Max(0, _allNotes.Count - 10);
-        if (_scrollOffset > maxOffset) _scrollOffset = maxOffset;
-        OnPropertyChanged(nameof(ShowAddButton));
+        try
+        {
+            _allNotes = (await _noteService.GetAllNotesAsync()).Where(note => !note.IsDone && !note.IsArchived).ToList();
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write($"[EDGE STACK] Could not load cards: {ex.Message}");
+            return; // Keep showing what is there.
+        }
+        _scrollOffset = Math.Clamp(_scrollOffset, 0, Math.Max(0, _allNotes.Count - MaxVisible));
         UpdateVisibleNotes();
     }
 
     public bool Scroll(int delta)
     {
-        if (_allNotes.Count <= 10) return false;
+        if (_allNotes.Count <= MaxVisible) return false;
         
         int oldOffset = _scrollOffset;
         _scrollOffset += delta;
         if (_scrollOffset < 0) _scrollOffset = 0;
-        if (_scrollOffset > _allNotes.Count - 10) _scrollOffset = _allNotes.Count - 10;
+        if (_scrollOffset > _allNotes.Count - MaxVisible) _scrollOffset = _allNotes.Count - MaxVisible;
         
         if (_scrollOffset == oldOffset) return false;
         UpdateVisibleNotes();
@@ -222,43 +207,33 @@ public class EdgeStackViewModel : ViewModelBase
 
     private void UpdateVisibleNotes()
     {
-        var toShow = _allNotes.Skip(_scrollOffset).Take(10).ToList();
-        
-        if (VisibleNotes.Count != toShow.Count)
+        var toShow = _allNotes.Skip(_scrollOffset).Take(MaxVisible).ToList();
+
+        // Slots are reused, so an open stack stays open while cards come and go.
+        while (VisibleNotes.Count > toShow.Count) VisibleNotes.RemoveAt(VisibleNotes.Count - 1);
+        for (var i = 0; i < toShow.Count; i++)
         {
-            VisibleNotes.Clear();
-            for (int i = 0; i < toShow.Count; i++)
-            {
-                VisibleNotes.Add(new NoteItem
-                {
-                    Note = toShow[i],
-                    SlotIndex = i,
-                    ZIndex = 100 - i, // Top items have higher Z-Index to overlap bottom items
-                    TitleCanvasLeft = GetTitleCanvasLeft(i),
-                    TitleMaxWidth = GetTitleMaxWidth(i),
-                    CollapsedMargin = GetCollapsedMargin(i),
-                    ExpandedMargin = GetExpandedMargin(i)
-                });
-            }
+            var item = i < VisibleNotes.Count ? VisibleNotes[i] : new NoteItem();
+            item.Note = toShow[i];
+            item.SlotIndex = i;
+            item.ZIndex = 100 - i; // Upper cards overlap lower ones.
+            item.TitleCanvasLeft = GetTitleCanvasLeft(i);
+            item.TitleMaxWidth = GetTitleMaxWidth(i);
+            item.CollapsedMargin = GetCollapsedMargin(i);
+            item.ExpandedMargin = GetExpandedMargin(i);
+            if (i == VisibleNotes.Count) VisibleNotes.Add(item);
         }
-        else
-        {
-            for (int i = 0; i < toShow.Count; i++)
-            {
-                VisibleNotes[i].Note = toShow[i];
-                VisibleNotes[i].SlotIndex = i;
-                VisibleNotes[i].ZIndex = 100 - i;
-                VisibleNotes[i].TitleCanvasLeft = GetTitleCanvasLeft(i);
-                VisibleNotes[i].TitleMaxWidth = GetTitleMaxWidth(i);
-                VisibleNotes[i].CollapsedMargin = GetCollapsedMargin(i);
-                VisibleNotes[i].ExpandedMargin = GetExpandedMargin(i);
-            }
-        }
-        
+
         OnPropertyChanged(nameof(CollapsedAddMargin));
         OnPropertyChanged(nameof(ExpandedAddMargin));
         OnPropertyChanged(nameof(ShowAddButton));
+        OnPropertyChanged(nameof(ScrollOffset));
+        OnPropertyChanged(nameof(HiddenCountText));
+        StackChanged?.Invoke();
     }
+
+    /// <summary>Tells how many cards the ten slots leave out.</summary>
+    public string HiddenCountText => _allNotes.Count > MaxVisible ? $"{_allNotes.Count - MaxVisible} more, scroll to see" : string.Empty;
 
     private void AddNote()
     {

@@ -1,10 +1,10 @@
 using KanbanCards.Data;
 using KanbanCards.Models;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace KanbanCards.Services;
@@ -14,462 +14,240 @@ public interface INoteService
     Task<List<Note>> GetAllNotesAsync();
     Task<Note?> GetNoteAsync(int id);
     Task<Note> CreateNoteAsync(Note note);
-    Task<Note> ImportNoteAsync(Note note);
     Task ImportNotesAsync(IReadOnlyCollection<Note> notes);
+    /// <summary>Saves what the editor owns. Lane, order, pin, archive and reminder delivery state are left alone.</summary>
     Task UpdateNoteAsync(Note note);
     Task UpdateNoteStatusAsync(int id, NoteStatus status);
     Task UpdateNotePinAsync(int id, bool isPinned);
     Task UpdateNoteArchiveAsync(int id, bool archived);
+    Task UpdateReminderStateAsync(int id, DateTime? sentAt, DateTime? snoozedUntil);
     Task ReorderNotesAsync(NoteStatus status, IReadOnlyList<int> orderedNoteIds);
+    /// <summary>Moves a card into a lane and stores that lane's order as one change.</summary>
+    Task MoveNoteAsync(int id, NoteStatus status, IReadOnlyList<int> orderedNoteIds);
     Task DeleteNoteAsync(int id);
     event Action NotesChanged;
+    event Action<int> NoteDeleted;
 }
 
 public class NoteService : INoteService
 {
-    private readonly IDbContextFactory<KanbanCardsDbContext>? _contextFactory;
-    private readonly KanbanCardsDbContext? _context;
-    private readonly System.Threading.SemaphoreSlim _semaphore = new(1, 1);
-
-    [ActivatorUtilitiesConstructor]
-    public NoteService(IDbContextFactory<KanbanCardsDbContext> contextFactory)
-    {
-        _contextFactory = contextFactory;
-    }
-
-    internal NoteService(KanbanCardsDbContext context)
-    {
-        _context = context;
-    }
-
-    public async Task<List<Note>> GetAllNotesAsync()
-    {
-        await _semaphore.WaitAsync();
-        try
-        {
-            if (_contextFactory != null)
-            {
-                await using var context = await _contextFactory.CreateDbContextAsync();
-                return await context.Notes
-                    .AsNoTracking()
-                    .OrderByDescending(n => n.IsPinned)
-                    .ThenBy(n => n.SortOrder)
-                    .ThenByDescending(n => n.CreatedAt)
-                    .ThenByDescending(n => n.Id)
-                    .ToListAsync();
-            }
-            else
-            {
-                return await _context!.Notes
-                    .AsNoTracking()
-                    .OrderByDescending(n => n.IsPinned)
-                    .ThenBy(n => n.SortOrder)
-                    .ThenByDescending(n => n.CreatedAt)
-                    .ThenByDescending(n => n.Id)
-                    .ToListAsync();
-            }
-        }
-        finally
-        {
-            _semaphore.Release();
-        }
-    }
-
-    public async Task<Note?> GetNoteAsync(int id)
-    {
-        await _semaphore.WaitAsync();
-        try
-        {
-            if (_contextFactory != null)
-            {
-                await using var context = await _contextFactory.CreateDbContextAsync();
-                return await context.Notes.AsNoTracking().FirstOrDefaultAsync(n => n.Id == id);
-            }
-            else
-            {
-                return await _context!.Notes.AsNoTracking().FirstOrDefaultAsync(n => n.Id == id);
-            }
-        }
-        finally
-        {
-            _semaphore.Release();
-        }
-    }
+    private readonly IDbContextFactory<KanbanCardsDbContext> _contextFactory;
+    private readonly SemaphoreSlim _semaphore = new(1, 1);
 
     public event Action? NotesChanged;
+    public event Action<int>? NoteDeleted;
+
+    public NoteService(IDbContextFactory<KanbanCardsDbContext> contextFactory) => _contextFactory = contextFactory;
+
+    public Task<List<Note>> GetAllNotesAsync() => RunAsync("load notes", context => context.Notes
+        .AsNoTracking()
+        .OrderByDescending(n => n.IsPinned)
+        .ThenBy(n => n.SortOrder)
+        .ThenByDescending(n => n.CreatedAt)
+        .ThenByDescending(n => n.Id)
+        .ToListAsync());
+
+    public Task<Note?> GetNoteAsync(int id) => RunAsync($"load note {id}", context =>
+        context.Notes.AsNoTracking().FirstOrDefaultAsync(n => n.Id == id));
 
     public async Task<Note> CreateNoteAsync(Note note)
     {
-        await _semaphore.WaitAsync();
-        try
+        await RunAsync("create note", async context =>
         {
             note.CreatedAt = DateTime.UtcNow;
             note.UpdatedAt = note.CreatedAt;
-
-            if (_contextFactory != null)
-            {
-                await using var context = await _contextFactory.CreateDbContextAsync();
-                context.Notes.Add(note);
-                await context.SaveChangesAsync();
-            }
-            else
-            {
-                _context!.Notes.Add(note);
-                await _context.SaveChangesAsync();
-            }
-        }
-        finally
-        {
-            _semaphore.Release();
-        }
-
-        NotesChanged?.Invoke();
-        return note;
-    }
-
-    public async Task<Note> ImportNoteAsync(Note note)
-    {
-        await _semaphore.WaitAsync();
-        try
-        {
-            if (_contextFactory != null)
-            {
-                await using var context = await _contextFactory.CreateDbContextAsync();
-                context.Notes.Add(note);
-                await context.SaveChangesAsync();
-            }
-            else
-            {
-                _context!.Notes.Add(note);
-                await _context.SaveChangesAsync();
-            }
-        }
-        finally { _semaphore.Release(); }
+            note.SortOrder = await TopOfLaneAsync(context, note.Status, note.Id);
+            context.Notes.Add(note);
+            await context.SaveChangesAsync();
+            return true;
+        });
         NotesChanged?.Invoke();
         return note;
     }
 
     public async Task ImportNotesAsync(IReadOnlyCollection<Note> notes)
     {
-        if (notes == null || notes.Count == 0)
-            return;
+        if (notes == null || notes.Count == 0) return;
 
-        await _semaphore.WaitAsync();
-        try
+        await RunAsync($"import {notes.Count} notes", async context =>
         {
-            if (_contextFactory != null)
-            {
-                await using var context = await _contextFactory.CreateDbContextAsync();
-                context.Notes.AddRange(notes);
-                await context.SaveChangesAsync();
-            }
-            else
-            {
-                _context!.Notes.AddRange(notes);
-                await _context.SaveChangesAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            FullScreenMonitorService.LogAudit($"[NOTE IMPORT EXCEPTION] Failed to import {notes.Count} notes: {ex.Message}");
-            throw;
-        }
-        finally
-        {
-            _semaphore.Release();
-        }
-
+            // One SaveChanges is one transaction, so an invalid note leaves the board unchanged.
+            context.Notes.AddRange(notes);
+            await context.SaveChangesAsync();
+            return true;
+        });
         NotesChanged?.Invoke();
     }
 
-    public async Task UpdateNoteAsync(Note note)
+    public Task UpdateNoteAsync(Note note) => ModifyAsync(note.Id, "update", stored =>
     {
-        await _semaphore.WaitAsync();
-        bool updated = false;
-        try
-        {
-            if (_contextFactory != null)
-            {
-                await using var context = await _contextFactory.CreateDbContextAsync();
-                var storedNote = await context.Notes.FindAsync(note.Id);
-                if (storedNote == null) return;
-                CopyEditableFields(note, storedNote);
-                await context.SaveChangesAsync();
-                updated = true;
-            }
-            else
-            {
-                var storedNote = await _context!.Notes.FindAsync(note.Id);
-                if (storedNote == null) return;
-                CopyEditableFields(note, storedNote);
-                await _context.SaveChangesAsync();
-                updated = true;
-            }
-        }
-        catch (DbUpdateConcurrencyException ex)
-        {
-            FullScreenMonitorService.LogAudit($"[NOTE CONCURRENCY] Note ID {note.Id} was deleted or modified externally: {ex.Message}");
-            return;
-        }
-        catch (Exception ex)
-        {
-            FullScreenMonitorService.LogAudit($"[NOTE UPDATE EXCEPTION] Failed to update note ID {note.Id}: {ex.Message}");
-            throw;
-        }
-        finally
-        {
-            _semaphore.Release();
-        }
+        if (stored.HasSameEditableContent(note)) return false;
 
-        if (updated)
+        if (stored.DueAt != note.DueAt || stored.ReminderEnabled != note.ReminderEnabled)
         {
-            NotesChanged?.Invoke();
+            stored.ReminderSentAt = null;
+            stored.ReminderSnoozedUntil = null;
         }
-    }
+        stored.Title = note.Title;
+        stored.Description = note.Description;
+        stored.Color = note.Color;
+        stored.Priority = note.Priority;
+        stored.DueAt = note.DueAt;
+        stored.ReminderEnabled = note.ReminderEnabled;
+        stored.TagsJson = note.TagsJson;
+        stored.ChecklistJson = note.ChecklistJson;
+        stored.UpdatedAt = DateTime.UtcNow;
+        return true;
+    });
 
     public async Task UpdateNoteStatusAsync(int id, NoteStatus status)
     {
-        await _semaphore.WaitAsync();
-        bool updated = false;
-        try
+        var changed = await RunAsync($"move note {id} to {status}", async context =>
         {
-            if (_contextFactory != null)
-            {
-                await using var context = await _contextFactory.CreateDbContextAsync();
-                var storedNote = await context.Notes.FindAsync(id);
-                if (storedNote == null || storedNote.Status == status) return;
-                storedNote.Status = status;
-                storedNote.UpdatedAt = DateTime.UtcNow;
-                await context.SaveChangesAsync();
-                updated = true;
-            }
-            else
-            {
-                var storedNote = await _context!.Notes.FindAsync(id);
-                if (storedNote == null || storedNote.Status == status) return;
-                storedNote.Status = status;
-                storedNote.UpdatedAt = DateTime.UtcNow;
-                await _context.SaveChangesAsync();
-                updated = true;
-            }
-        }
-        catch (DbUpdateConcurrencyException ex)
-        {
-            FullScreenMonitorService.LogAudit($"[NOTE CONCURRENCY] Note ID {id} changed while its status was being updated: {ex.Message}");
-            return;
-        }
-        catch (Exception ex)
-        {
-            FullScreenMonitorService.LogAudit($"[NOTE STATUS EXCEPTION] Failed to update note ID {id}: {ex.Message}");
-            throw;
-        }
-        finally
-        {
-            _semaphore.Release();
-        }
-
-        if (updated)
-            NotesChanged?.Invoke();
+            var stored = await context.Notes.FindAsync(id);
+            if (stored == null || stored.Status == status) return false;
+            stored.SortOrder = await TopOfLaneAsync(context, status, id);
+            stored.Status = status;
+            stored.UpdatedAt = DateTime.UtcNow;
+            return await SaveAsync(context, id);
+        });
+        if (changed) NotesChanged?.Invoke();
     }
 
-    public async Task UpdateNotePinAsync(int id, bool isPinned)
+    public Task UpdateNotePinAsync(int id, bool isPinned) => ModifyAsync(id, "pin", stored =>
     {
-        await _semaphore.WaitAsync();
-        bool updated = false;
-        try
-        {
-            if (_contextFactory != null)
-            {
-                await using var context = await _contextFactory.CreateDbContextAsync();
-                var storedNote = await context.Notes.FindAsync(id);
-                if (storedNote == null || storedNote.IsPinned == isPinned) return;
-                storedNote.IsPinned = isPinned;
-                storedNote.UpdatedAt = DateTime.UtcNow;
-                await context.SaveChangesAsync();
-                updated = true;
-            }
-            else
-            {
-                var storedNote = await _context!.Notes.FindAsync(id);
-                if (storedNote == null || storedNote.IsPinned == isPinned) return;
-                storedNote.IsPinned = isPinned;
-                storedNote.UpdatedAt = DateTime.UtcNow;
-                await _context.SaveChangesAsync();
-                updated = true;
-            }
-        }
-        catch (DbUpdateConcurrencyException ex)
-        {
-            FullScreenMonitorService.LogAudit($"[NOTE CONCURRENCY] Note ID {id} changed while its pin was being updated: {ex.Message}");
-            return;
-        }
-        catch (Exception ex)
-        {
-            FullScreenMonitorService.LogAudit($"[NOTE PIN EXCEPTION] Failed to update note ID {id}: {ex.Message}");
-            throw;
-        }
-        finally
-        {
-            _semaphore.Release();
-        }
+        if (stored.IsPinned == isPinned) return false;
+        stored.IsPinned = isPinned;
+        return true;
+    });
 
-        if (updated)
-            NotesChanged?.Invoke();
-    }
-
-    public async Task UpdateNoteArchiveAsync(int id, bool archived)
+    public Task UpdateNoteArchiveAsync(int id, bool archived) => ModifyAsync(id, "archive", stored =>
     {
-        await _semaphore.WaitAsync();
-        bool updated = false;
-        try
-        {
-            if (_contextFactory != null)
-            {
-                await using var context = await _contextFactory.CreateDbContextAsync();
-                var note = await context.Notes.FindAsync(id);
-                if (note == null || note.IsArchived == archived) return;
-                note.ArchivedAt = archived ? DateTime.UtcNow : null;
-                note.UpdatedAt = DateTime.UtcNow;
-                await context.SaveChangesAsync();
-                updated = true;
-            }
-            else
-            {
-                var note = await _context!.Notes.FindAsync(id);
-                if (note == null || note.IsArchived == archived) return;
-                note.ArchivedAt = archived ? DateTime.UtcNow : null;
-                note.UpdatedAt = DateTime.UtcNow;
-                await _context.SaveChangesAsync();
-                updated = true;
-            }
-        }
-        finally { _semaphore.Release(); }
-        if (updated) NotesChanged?.Invoke();
-    }
+        if (stored.IsArchived == archived) return false;
+        stored.ArchivedAt = archived ? DateTime.UtcNow : null;
+        stored.UpdatedAt = DateTime.UtcNow;
+        return true;
+    });
+
+    public Task UpdateReminderStateAsync(int id, DateTime? sentAt, DateTime? snoozedUntil) => ModifyAsync(id, "remind", stored =>
+    {
+        if (stored.ReminderSentAt == sentAt && stored.ReminderSnoozedUntil == snoozedUntil) return false;
+        stored.ReminderSentAt = sentAt;
+        stored.ReminderSnoozedUntil = snoozedUntil;
+        return true;
+    });
 
     public async Task ReorderNotesAsync(NoteStatus status, IReadOnlyList<int> orderedNoteIds)
     {
-        if (orderedNoteIds == null || orderedNoteIds.Count == 0)
-            return;
+        if (orderedNoteIds == null || orderedNoteIds.Count == 0) return;
 
-        await _semaphore.WaitAsync();
-        bool updated = false;
-        try
-        {
-            if (_contextFactory != null)
-            {
-                await using var context = await _contextFactory.CreateDbContextAsync();
-                var notes = await context.Notes
-                    .Where(note => note.Status == status && orderedNoteIds.Contains(note.Id))
-                    .ToListAsync();
-                updated = ApplySortOrder(notes, orderedNoteIds);
-                if (updated)
-                    await context.SaveChangesAsync();
-            }
-            else
-            {
-                var notes = await _context!.Notes
-                    .Where(note => note.Status == status && orderedNoteIds.Contains(note.Id))
-                    .ToListAsync();
-                updated = ApplySortOrder(notes, orderedNoteIds);
-                if (updated)
-                    await _context.SaveChangesAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            FullScreenMonitorService.LogAudit($"[NOTE ORDER EXCEPTION] Failed to reorder notes in {status}: {ex.Message}");
-            throw;
-        }
-        finally
-        {
-            _semaphore.Release();
-        }
-
-        if (updated)
-            NotesChanged?.Invoke();
+        var changed = await RunAsync($"reorder {status}", async context =>
+            await ApplyOrderAsync(context, status, orderedNoteIds) && await SaveAsync(context, 0));
+        if (changed) NotesChanged?.Invoke();
     }
 
-    private static bool ApplySortOrder(List<Note> notes, IReadOnlyList<int> orderedNoteIds)
+    public async Task MoveNoteAsync(int id, NoteStatus status, IReadOnlyList<int> orderedNoteIds)
     {
-        var byId = notes.ToDictionary(note => note.Id);
-        bool updated = false;
-        for (int index = 0; index < orderedNoteIds.Count; index++)
+        var changed = await RunAsync($"move note {id} to {status}", async context =>
         {
-            if (byId.TryGetValue(orderedNoteIds[index], out var note) && note.SortOrder != index)
+            var stored = await context.Notes.FindAsync(id);
+            if (stored == null) return false;
+            var moved = stored.Status != status;
+            if (moved)
             {
-                note.SortOrder = index;
-                updated = true;
+                stored.Status = status;
+                stored.UpdatedAt = DateTime.UtcNow;
             }
-        }
-        return updated;
-    }
-
-    private static void CopyEditableFields(Note source, Note target)
-    {
-        var reminderScheduleChanged = target.DueAt != source.DueAt || target.ReminderEnabled != source.ReminderEnabled;
-        target.Title = source.Title;
-        target.Description = source.Description;
-        target.Color = source.Color;
-        target.Priority = source.Priority;
-        target.DueAt = source.DueAt;
-        target.ReminderEnabled = source.ReminderEnabled;
-        if (reminderScheduleChanged)
-        {
-            target.ReminderSentAt = null;
-            target.ReminderSnoozedUntil = null;
-        }
-        target.TagsJson = source.TagsJson;
-        target.ChecklistJson = source.ChecklistJson;
-        target.UpdatedAt = DateTime.UtcNow;
+            var reordered = await ApplyOrderAsync(context, status, orderedNoteIds);
+            return (moved || reordered) && await SaveAsync(context, id);
+        });
+        if (changed) NotesChanged?.Invoke();
     }
 
     public async Task DeleteNoteAsync(int id)
     {
-        await _semaphore.WaitAsync();
-        bool deleted = false;
+        var deleted = await RunAsync($"delete note {id}", async context =>
+        {
+            var stored = await context.Notes.FindAsync(id);
+            if (stored == null) return false;
+            context.Notes.Remove(stored);
+            return await SaveAsync(context, id);
+        });
+        if (!deleted) return;
+        NoteDeleted?.Invoke(id);
+        NotesChanged?.Invoke();
+    }
+
+    private async Task ModifyAsync(int id, string operation, Func<Note, bool> change)
+    {
+        var changed = await RunAsync($"{operation} note {id}", async context =>
+        {
+            var stored = await context.Notes.FindAsync(id);
+            return stored != null && change(stored) && await SaveAsync(context, id);
+        });
+        if (changed) NotesChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Runs one short-lived context at a time, off the UI thread: SQLite's async API does its I/O synchronously.
+    /// </summary>
+    private async Task<T> RunAsync<T>(string operation, Func<KanbanCardsDbContext, Task<T>> work)
+    {
+        // The gate is released on a pool thread, so a shutdown save can wait on the UI thread without deadlocking.
+        await _semaphore.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (_contextFactory != null)
+            return await Task.Run(async () =>
             {
                 await using var context = await _contextFactory.CreateDbContextAsync();
-                var note = await context.Notes.FindAsync(id);
-                if (note != null)
-                {
-                    context.Notes.Remove(note);
-                    await context.SaveChangesAsync();
-                    deleted = true;
-                }
-            }
-            else
-            {
-                var note = await _context!.Notes.FindAsync(id);
-                if (note != null)
-                {
-                    _context.Notes.Remove(note);
-                    await _context!.SaveChangesAsync();
-                    deleted = true;
-                }
-            }
-        }
-        catch (DbUpdateConcurrencyException ex)
-        {
-            FullScreenMonitorService.LogAudit($"[NOTE CONCURRENCY] Note ID {id} was already removed: {ex.Message}");
-            return;
+                return await work(context);
+            }).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            FullScreenMonitorService.LogAudit($"[NOTE DELETE EXCEPTION] Failed to delete note ID {id}: {ex.Message}");
+            AppLog.Write($"[NOTES] Failed to {operation}: {ex.GetBaseException().Message}");
             throw;
         }
         finally
         {
             _semaphore.Release();
         }
+    }
 
-        if (deleted)
+    private static async Task<bool> SaveAsync(KanbanCardsDbContext context, int id)
+    {
+        try
         {
-            NotesChanged?.Invoke();
+            await context.SaveChangesAsync();
+            return true;
         }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            AppLog.Write($"[NOTES] Note {id} was already removed: {ex.Message}");
+            return false;
+        }
+    }
+
+    private static async Task<int> TopOfLaneAsync(KanbanCardsDbContext context, NoteStatus status, int exceptId)
+    {
+        var top = await context.Notes
+            .Where(note => note.Status == status && note.Id != exceptId && note.ArchivedAt == null)
+            .Select(note => (int?)note.SortOrder)
+            .MinAsync();
+        return top is null ? 0 : top.Value - 1;
+    }
+
+    private static async Task<bool> ApplyOrderAsync(KanbanCardsDbContext context, NoteStatus status, IReadOnlyList<int> orderedNoteIds)
+    {
+        var changed = false;
+        // Loading by id (not by lane) includes a card whose move into this lane is still unsaved.
+        var byId = await context.Notes.Where(note => orderedNoteIds.Contains(note.Id)).ToDictionaryAsync(note => note.Id);
+        for (var index = 0; index < orderedNoteIds.Count; index++)
+        {
+            if (!byId.TryGetValue(orderedNoteIds[index], out var note) || note.Status != status || note.SortOrder == index) continue;
+            note.SortOrder = index;
+            changed = true;
+        }
+        return changed;
     }
 }

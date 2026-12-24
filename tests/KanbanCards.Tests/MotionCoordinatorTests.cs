@@ -13,7 +13,7 @@ public class MotionCoordinatorTests
     [Fact]
     public void MotionCoordinator_Immediate_SetsValuesDirectly()
     {
-        var thread = new Thread(() =>
+        Sta.Run(() =>
         {
             var coordinator = new MotionCoordinator();
             var border = new Border();
@@ -31,15 +31,12 @@ public class MotionCoordinatorTests
             Assert.Equal(1.0, border.Opacity);
             Assert.True(completedCalled);
         });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
     }
 
     [Fact]
     public void MotionCoordinator_CancelAndSet_OverridesAllTransforms()
     {
-        var thread = new Thread(() =>
+        Sta.Run(() =>
         {
             var coordinator = new MotionCoordinator();
             var border = new Border();
@@ -53,15 +50,12 @@ public class MotionCoordinatorTests
             Assert.Equal(300.0, translate.Y);
             Assert.Equal(0.9, border.Opacity);
         });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
     }
 
     [Fact]
     public void MotionCoordinator_WeakReferences_AllowsUIElementGarbageCollection()
     {
-        var thread = new Thread(() =>
+        Sta.Run(() =>
         {
             var coordinator = new MotionCoordinator();
             WeakReference weakElementRef = null!;
@@ -75,14 +69,16 @@ public class MotionCoordinatorTests
                 weakElementRef = new WeakReference(border);
             })();
 
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
+            // The animation clock holds on to the element until the dispatcher has processed its first ticks.
+            for (var attempt = 0; attempt < 50 && weakElementRef.IsAlive; attempt++)
+            {
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+            }
 
             Assert.False(weakElementRef.IsAlive, "UIElement must be garbage collected and not leaked by MotionCoordinator");
         });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
     }
 }

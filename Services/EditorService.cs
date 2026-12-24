@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using KanbanCards.Models;
 using KanbanCards.ViewModels;
@@ -14,6 +15,12 @@ public interface IEditorService
 {
     void OpenEditor(Note note, bool isNew);
     bool IsNoteOpen(int noteId);
+
+    /// <summary>Saves and closes every open editor. Returns false when one has to stay open.</summary>
+    Task<bool> CloseAllAsync();
+
+    /// <summary>Stores all unsaved text synchronously because the app is about to end.</summary>
+    void SaveAllBeforeShutdown();
 }
 
 public class EditorService : IEditorService
@@ -53,6 +60,25 @@ public class EditorService : IEditorService
         return _openWindows.Any(w => !w.ViewModel.IsNew && w.ViewModel.Note.Id == noteId);
     }
 
+    public async Task<bool> CloseAllAsync()
+    {
+        foreach (var window in _openWindows.ToList())
+        {
+            if (!await window.ViewModel.TryApproveCloseAsync())
+            {
+                window.PlayPopAnimation();
+                return false;
+            }
+            window.Close();
+        }
+        return true;
+    }
+
+    public void SaveAllBeforeShutdown()
+    {
+        foreach (var window in _openWindows.ToList()) window.ViewModel.SaveBeforeShutdown();
+    }
+
     public void OpenEditor(Note note, bool isNew)
     {
         if (Application.Current != null && !Application.Current.Dispatcher.CheckAccess())
@@ -72,8 +98,12 @@ public class EditorService : IEditorService
         }
         else if (isNew)
         {
-            // If already creating a new note and an unsaved editor is open, bring it to focus
-            existingWindow = _openWindows.FirstOrDefault(w => w.ViewModel.IsNew);
+            var hasContent = !string.IsNullOrWhiteSpace(note.Title) || !string.IsNullOrWhiteSpace(note.Description);
+            existingWindow = hasContent
+                // A template or captured text goes into an untouched draft; one being written is left alone.
+                ? _openWindows.FirstOrDefault(w => w.ViewModel.IsPristineDraft)
+                : _openWindows.FirstOrDefault(w => w.ViewModel.IsNew);
+            if (hasContent) existingWindow?.ViewModel.LoadDraft(note);
         }
 
         // 2. If already open, trigger feedback animation without duplicating or modifying state
@@ -86,11 +116,13 @@ public class EditorService : IEditorService
         // 3. Open a new editor instance
         var noteService = _serviceProvider.GetRequiredService<INoteService>();
         var settingsService = _serviceProvider.GetRequiredService<ISettingsService>();
-        var viewModel = new NoteEditorViewModel(noteService, note, isNew, _serviceProvider.GetRequiredService<ISettingsService>());
+        var viewModel = new NoteEditorViewModel(noteService, note, isNew, settingsService);
         var window = _windowFactory != null ? _windowFactory(viewModel) : new NoteEditorWindow(viewModel);
 
         var settings = settingsService.LoadSettings();
         var workArea = GetTargetWorkArea();
+
+        if (window is Window real && real.Height > workArea.Height) real.Height = Math.Max(real.MinHeight, workArea.Height);
 
         // Position adjacent to the edge stack without obstructing it
         if (settings.StackPosition == "Left")
@@ -104,6 +136,14 @@ public class EditorService : IEditorService
 
         // Center vertically on screen work area
         window.Top = Math.Max(workArea.Top, workArea.Top + (workArea.Height - window.Height) / 2.0);
+
+        // Several open cards fan out instead of hiding each other exactly.
+        while (_openWindows.Any(open => Math.Abs(open.Left - window.Left) < 8 && Math.Abs(open.Top - window.Top) < 8))
+        {
+            window.Left += settings.StackPosition == "Left" ? 28 : -28;
+            window.Top += 28;
+            if (window.Left < workArea.Left || window.Left + window.Width > workArea.Right || window.Top + window.Height > workArea.Bottom + 28) break;
+        }
 
         EventHandler? closedHandler = null;
         closedHandler = (s, e) =>
@@ -121,10 +161,11 @@ public class EditorService : IEditorService
         }
         catch (Exception ex)
         {
-            FullScreenMonitorService.LogAudit($"[EDITOR ERROR] Failed to show note editor: {ex.Message}");
+            AppLog.Write($"[EDITOR ERROR] Failed to show note editor: {ex.Message}");
             window.Closed -= closedHandler;
             _openWindows.Remove(window);
-            try { window.Close(); } catch { }
+            try { window.Close(); } catch (InvalidOperationException) { }
+            viewModel.Dispose();
         }
     }
 

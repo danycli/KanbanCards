@@ -25,8 +25,8 @@ public class SingleInstanceService : ISingleInstanceService
 
     public SingleInstanceService(string? mutexName = null, string? eventName = null)
     {
-        _mutexName = !string.IsNullOrWhiteSpace(mutexName) ? mutexName : DefaultMutexName;
-        _eventName = !string.IsNullOrWhiteSpace(eventName) ? eventName : DefaultEventName;
+        _mutexName = !string.IsNullOrWhiteSpace(mutexName) ? mutexName : DefaultMutexName + ApplicationDataPaths.InstanceSuffix;
+        _eventName = !string.IsNullOrWhiteSpace(eventName) ? eventName : DefaultEventName + ApplicationDataPaths.InstanceSuffix;
     }
 
     public bool TryAcquire()
@@ -41,7 +41,7 @@ public class SingleInstanceService : ISingleInstanceService
         }
         catch (Exception ex)
         {
-            FullScreenMonitorService.LogAudit($"[SINGLE INSTANCE ERROR] Failed to create mutex '{_mutexName}': {ex.Message}");
+            AppLog.Write($"[SINGLE INSTANCE ERROR] Failed to create mutex '{_mutexName}': {ex.Message}");
             return false;
         }
     }
@@ -55,7 +55,7 @@ public class SingleInstanceService : ISingleInstanceService
         }
         catch (Exception ex)
         {
-            FullScreenMonitorService.LogAudit($"[SINGLE INSTANCE] Could not signal existing instance handle '{_eventName}': {ex.Message}");
+            AppLog.Write($"[SINGLE INSTANCE] Could not signal existing instance handle '{_eventName}': {ex.Message}");
         }
     }
 
@@ -81,7 +81,7 @@ public class SingleInstanceService : ISingleInstanceService
         }
         catch (Exception ex)
         {
-            FullScreenMonitorService.LogAudit($"[SINGLE INSTANCE ERROR] Failed to register wakeup handler for '{_eventName}': {ex.Message}");
+            AppLog.Write($"[SINGLE INSTANCE ERROR] Failed to register wakeup handler for '{_eventName}': {ex.Message}");
         }
     }
 

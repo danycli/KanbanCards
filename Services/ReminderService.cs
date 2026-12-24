@@ -1,11 +1,8 @@
 using KanbanCards.Models;
-using KanbanCards.ViewModels;
+using KanbanCards.Views;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace KanbanCards.Services;
@@ -16,91 +13,114 @@ public interface IReminderService
     void Stop();
 }
 
-/// <summary>Checks due cards on startup and once per minute; missed reminders are shown once, never in a burst.</summary>
+/// <summary>
+/// Shows due cards one at a time. A reminder stays on screen until it is answered, and only the answer is stored,
+/// so one that was never seen (the app closed, the PC restarted) comes back on the next start.
+/// </summary>
 public sealed class ReminderService : IReminderService
 {
     private readonly INoteService _notes;
     private readonly ISettingsService _settings;
     private readonly IFullScreenMonitorService? _fullScreenMonitor;
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMinutes(1) };
+    private readonly IEditorService? _editor;
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(30) };
+    private ReminderToast? _toast;
+    private Note? _current;
     private bool _checking;
+    private bool _isRunning;
 
-    public ReminderService(INoteService notes, ISettingsService settings, IFullScreenMonitorService? fullScreenMonitor = null)
+    public ReminderService(INoteService notes, ISettingsService settings, IFullScreenMonitorService? fullScreenMonitor = null, IEditorService? editor = null)
     {
         _notes = notes;
         _settings = settings;
         _fullScreenMonitor = fullScreenMonitor;
-        _timer.Tick += async (_, _) => await CheckAsync();
+        _editor = editor;
+        _timer.Tick += (_, _) => _ = CheckAsync();
     }
 
-    public void Start() { _timer.Start(); _ = CheckAsync(); }
-    public void Stop() => _timer.Stop();
+    public void Start()
+    {
+        if (_isRunning) return;
+        _isRunning = true;
+        _notes.NotesChanged += CheckSoon;
+        _settings.SettingsChanged += CheckSoon;
+        if (_fullScreenMonitor != null) _fullScreenMonitor.FullScreenChanged += OnFullScreenChanged;
+        _timer.Start();
+        _ = CheckAsync();
+    }
+
+    public void Stop()
+    {
+        if (!_isRunning) return;
+        _isRunning = false;
+        _timer.Stop();
+        _notes.NotesChanged -= CheckSoon;
+        _settings.SettingsChanged -= CheckSoon;
+        if (_fullScreenMonitor != null) _fullScreenMonitor.FullScreenChanged -= OnFullScreenChanged;
+        _toast?.Close();
+    }
+
+    private void OnFullScreenChanged(object? sender, bool isFullScreen) => CheckSoon();
+    private void CheckSoon() => UiThread.Post(() => _ = CheckAsync());
 
     private async Task CheckAsync()
     {
-        if (_checking || !_settings.LoadSettings().EnableReminders || _fullScreenMonitor?.IsFullScreenActive == true) return;
+        if (_checking || !_isRunning) return;
         _checking = true;
         try
         {
+            var allowed = _settings.LoadSettings().EnableReminders;
+            var hidden = _fullScreenMonitor?.IsFullScreenActive == true;
             var now = DateTime.UtcNow;
-            var due = (await _notes.GetAllNotesAsync()).Where(note => ShouldShowReminder(note, now))
-                .OrderBy(note => note.DueAt).Take(1).ToList();
-            foreach (var note in due)
+            var due = allowed
+                ? (await _notes.GetAllNotesAsync()).Where(note => ShouldShowReminder(note, now)).OrderBy(note => note.DueAt).ToList()
+                : new();
+            if (!_isRunning) return;
+
+            // The card may have been finished, rescheduled or deleted while its reminder was on screen.
+            if (_toast != null && due.All(note => note.Id != _current!.Id || note.DueAt != _current.DueAt)) _toast.Close();
+
+            if (_toast != null)
             {
-                note.ReminderSentAt = now;
-                note.ReminderSnoozedUntil = null;
-                await _notes.UpdateNoteAsync(note);
-                ShowToast(note);
+                if (hidden) _toast.Hide(); else if (!_toast.IsVisible) _toast.Show();
+            }
+            else if (!hidden && due.FirstOrDefault() is { } next)
+            {
+                ShowToast(next);
             }
         }
-        catch (Exception ex) { FullScreenMonitorService.LogAudit($"[REMINDER] Check failed: {ex.Message}"); }
+        catch (Exception ex) { AppLog.Write($"[REMINDER] Check failed: {ex.Message}"); }
         finally { _checking = false; }
     }
 
     private void ShowToast(Note note)
     {
-        var window = new Window
+        var toast = new ReminderToast(note);
+        _toast = toast;
+        _current = note;
+        toast.Closed += async (_, _) =>
         {
-            Width = 350, Height = 174, WindowStyle = WindowStyle.None, AllowsTransparency = true,
-            Background = Brushes.Transparent, Topmost = true, ShowActivated = false,
-            ShowInTaskbar = false, ResizeMode = ResizeMode.NoResize, Title = "Kanban Cards reminder"
+            _toast = null;
+            _current = null;
+            if (toast.Answer == ReminderAnswer.None) return;
+            try
+            {
+                var now = DateTime.UtcNow;
+                await _notes.UpdateReminderStateAsync(note.Id, now, toast.Answer == ReminderAnswer.Snooze ? SnoozeEnd(now) : null);
+                if (toast.Answer == ReminderAnswer.Open && await _notes.GetNoteAsync(note.Id) is { } latest)
+                    _editor?.OpenEditor(latest, false);
+            }
+            catch (Exception ex) { AppLog.Write($"[REMINDER] Could not store the answer for card {note.Id}: {ex.Message}"); }
+            CheckSoon();
         };
-        window.Left = SystemParameters.WorkArea.Right - window.Width - 18;
-        window.Top = SystemParameters.WorkArea.Bottom - window.Height - 18;
-        var outer = new Border { Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(226, 232, 240)),
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(16) };
-        outer.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Colors.Black, BlurRadius = 18, ShadowDepth = 3, Opacity = .14 };
-        var layout = new Grid();
-        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var label = new TextBlock { Text = "DUE REMINDER", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(99, 102, 241)) };
-        var title = new TextBlock { Text = note.Title, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Color.FromRgb(15, 23, 42)), TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 7, 0, 8) };
-        Grid.SetRow(title, 1);
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var snooze = new Button { Content = "Snooze 10 min", Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0, 0, 8, 0), Background = new SolidColorBrush(Color.FromRgb(238, 242, 255)), BorderThickness = new Thickness(0), Style = Application.Current.TryFindResource("SecondaryButtonStyle") as Style };
-        var dismiss = new Button { Content = "Dismiss", Padding = new Thickness(10, 6, 10, 6), Background = new SolidColorBrush(Color.FromRgb(99, 102, 241)), Foreground = Brushes.White, BorderThickness = new Thickness(0), Style = Application.Current.TryFindResource("PrimaryButtonStyle") as Style };
-        snooze.Click += async (_, _) =>
-        {
-            Snooze(note, DateTime.UtcNow);
-            await _notes.UpdateNoteAsync(note);
-            window.Close();
-        };
-        dismiss.Click += (_, _) => window.Close();
-        actions.Children.Add(snooze); actions.Children.Add(dismiss); Grid.SetRow(actions, 2);
-        layout.Children.Add(label); layout.Children.Add(title); layout.Children.Add(actions); outer.Child = layout; window.Content = outer;
-        window.Show();
-        var closeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-        closeTimer.Tick += (_, _) => { closeTimer.Stop(); window.Close(); };
-        closeTimer.Start();
+        ToastHost.Show(toast);
     }
 
     internal static bool ShouldShowReminder(Note note, DateTime utcNow) =>
-        note.ReminderEnabled && !note.IsArchived && note.DueAt.HasValue && note.DueAt.Value <= utcNow &&
-        (note.ReminderSentAt == null || note.ReminderSnoozedUntil.HasValue && note.ReminderSnoozedUntil.Value <= utcNow);
+        note.ReminderEnabled && !note.IsArchived && !note.IsDone && note.DueAt <= utcNow &&
+        (note.ReminderSentAt == null || note.ReminderSnoozedUntil <= utcNow);
 
-    internal static void Snooze(Note note, DateTime utcNow)
-    {
-        note.ReminderSnoozedUntil = utcNow.AddMinutes(10);
-    }
+    internal static void Snooze(Note note, DateTime utcNow) => note.ReminderSnoozedUntil = SnoozeEnd(utcNow);
+
+    private static DateTime SnoozeEnd(DateTime utcNow) => utcNow.AddMinutes(10);
 }

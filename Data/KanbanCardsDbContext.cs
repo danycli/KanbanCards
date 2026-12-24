@@ -14,12 +14,12 @@ public class KanbanCardsDbContext : DbContext
 
     public KanbanCardsDbContext()
     {
-        DbPath = Path.Join(ApplicationDataPaths.DataDirectory, "kanbancards.db");
+        DbPath = ApplicationDataPaths.DatabasePath;
     }
-    
+
     public KanbanCardsDbContext(DbContextOptions<KanbanCardsDbContext> options) : base(options)
     {
-        DbPath = Path.Join(ApplicationDataPaths.DataDirectory, "kanbancards.db");
+        DbPath = ApplicationDataPaths.DatabasePath;
     }
 
     protected override void OnConfiguring(DbContextOptionsBuilder options)
@@ -35,6 +35,21 @@ public class KanbanCardsDbContext : DbContext
             }.ToString();
 
             options.UseSqlite(connectionString);
+        }
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // SQLite stores no time zone. Every date is UTC on disk and comes back marked as UTC.
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+    }
+
+    private sealed class UtcDateTimeConverter : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>
+    {
+        public UtcDateTimeConverter() : base(
+            value => value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : value,
+            value => DateTime.SpecifyKind(value, DateTimeKind.Utc))
+        {
         }
     }
 

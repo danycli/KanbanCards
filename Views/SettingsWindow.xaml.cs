@@ -17,6 +17,7 @@ public partial class SettingsWindow : Window
             InitializeComponent();
         }
         DataContext = viewModel;
+        Closed += (_, _) => viewModel.Flush();
     }
 
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)

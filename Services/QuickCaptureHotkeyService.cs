@@ -12,6 +12,7 @@ public sealed class QuickCaptureHotkeyService : IDisposable
     private const int WmHotkey = 0x0312;
     private const uint ModAlt = 0x0001;
     private const uint ModControl = 0x0002;
+    private const uint ModNoRepeat = 0x4000;
     private const uint VkN = 0x4E;
     private readonly IEditorService _editor;
     private HwndSource? _source;
@@ -24,8 +25,8 @@ public sealed class QuickCaptureHotkeyService : IDisposable
         var parameters = new HwndSourceParameters("Kanban Cards quick capture") { Width = 0, Height = 0, ParentWindow = new IntPtr(-3) };
         _source = new HwndSource(parameters);
         _source.AddHook(WindowProc);
-        _registered = RegisterHotKey(_source.Handle, HotkeyId, ModControl | ModAlt, VkN);
-        if (!_registered) FullScreenMonitorService.LogAudit("[HOTKEY] Ctrl+Alt+N is already registered; tray capture is still available.");
+        _registered = RegisterHotKey(_source.Handle, HotkeyId, ModControl | ModAlt | ModNoRepeat, VkN);
+        if (!_registered) AppLog.Write("[HOTKEY] Ctrl+Alt+N is already registered; tray capture is still available.");
     }
     private IntPtr WindowProc(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {

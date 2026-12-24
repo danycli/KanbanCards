@@ -13,6 +13,7 @@ public class MockNoteService : INoteService
 {
     private readonly List<Note> _notes = new();
     public event Action? NotesChanged;
+    public event Action<int>? NoteDeleted;
 
     public void SetNotes(IEnumerable<Note> notes)
     {
@@ -35,8 +36,6 @@ public class MockNoteService : INoteService
         NotesChanged?.Invoke();
         return Task.FromResult(note);
     }
-
-    public Task<Note> ImportNoteAsync(Note note) => CreateNoteAsync(note);
 
     public Task ImportNotesAsync(IReadOnlyCollection<Note> notes)
     {
@@ -107,9 +106,26 @@ public class MockNoteService : INoteService
         return Task.CompletedTask;
     }
 
+    public async Task MoveNoteAsync(int id, NoteStatus status, IReadOnlyList<int> orderedNoteIds)
+    {
+        await UpdateNoteStatusAsync(id, status);
+        await ReorderNotesAsync(status, orderedNoteIds);
+    }
+
+    public Task UpdateReminderStateAsync(int id, DateTime? sentAt, DateTime? snoozedUntil)
+    {
+        if (_notes.FirstOrDefault(n => n.Id == id) is { } note)
+        {
+            note.ReminderSentAt = sentAt;
+            note.ReminderSnoozedUntil = snoozedUntil;
+        }
+        return Task.CompletedTask;
+    }
+
     public Task DeleteNoteAsync(int id)
     {
         _notes.RemoveAll(n => n.Id == id);
+        NoteDeleted?.Invoke(id);
         NotesChanged?.Invoke();
         return Task.CompletedTask;
     }
@@ -120,7 +136,7 @@ public class MockSettingsService : ISettingsService
     public AppSettings Settings { get; set; } = new();
     public event Action? SettingsChanged;
 
-    public AppSettings LoadSettings() => Settings;
+    public AppSettings LoadSettings() => Settings.Clone(); // Like the real service, which never hands out its own copy.
     public void SaveSettings(AppSettings settings)
     {
         Settings = settings;
@@ -132,6 +148,9 @@ public class MockEditorService : IEditorService
 {
     public Note? LastOpenedNote { get; private set; }
     public bool LastOpenedIsNew { get; private set; }
+
+    public Task<bool> CloseAllAsync() => Task.FromResult(true);
+    public void SaveAllBeforeShutdown() { }
 
     public void OpenEditor(Note note, bool isNew)
     {
@@ -494,7 +513,7 @@ public class MotionAndStackTests
     [Fact]
     public void EdgeStackWindow_ApplyWindowPosition_PinsCleanlyToWorkArea()
     {
-        var thread = new System.Threading.Thread(() =>
+        Sta.Run(() =>
         {
             var noteService = new MockNoteService();
             var settingsService = new MockSettingsService();
@@ -519,15 +538,12 @@ public class MotionAndStackTests
             Assert.Equal(workArea.Top, window.Top);
             Assert.Equal(workArea.Height, window.Height);
         });
-        thread.SetApartmentState(System.Threading.ApartmentState.STA);
-        thread.Start();
-        thread.Join();
     }
 
     [Fact]
     public void EdgeStackWindow_DisplaySettingsChanged_RepositionWindowAndCleansUpOnClosed()
     {
-        var thread = new System.Threading.Thread(() =>
+        Sta.Run(() =>
         {
             var noteService = new MockNoteService();
             var settingsService = new MockSettingsService();
@@ -550,8 +566,5 @@ public class MotionAndStackTests
             // Cleanly close and unhook static SystemEvents handler
             window.Close();
         });
-        thread.SetApartmentState(System.Threading.ApartmentState.STA);
-        thread.Start();
-        thread.Join();
     }
 }

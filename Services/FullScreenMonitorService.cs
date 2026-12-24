@@ -27,11 +27,6 @@ public class FullScreenMonitorService : IFullScreenMonitorService
     private WinEventDelegate? _winEventProc;
     private readonly object _lock = new();
     private int _isChecking = 0;
-    private static readonly object _logLock = new();
-
-    public static readonly string LogFilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "KanbanCards", "fullscreen_audit.log");
 
     public event EventHandler<bool>? FullScreenChanged;
 
@@ -57,7 +52,7 @@ public class FullScreenMonitorService : IFullScreenMonitorService
             }
             if (changed)
             {
-                LogAudit($"[STATE TRANSITION] IsFullScreenActive = {value}");
+                AppLog.Write($"[STATE TRANSITION] IsFullScreenActive = {value}");
                 FullScreenChanged?.Invoke(this, value);
             }
         }
@@ -80,7 +75,7 @@ public class FullScreenMonitorService : IFullScreenMonitorService
             _isRunning = true;
         }
 
-        LogAudit("[SERVICE START] FullScreenMonitorService starting...");
+        AppLog.Write("[SERVICE START] FullScreenMonitorService starting...");
 
         // Initial check
         CheckAndUpdateState();
@@ -105,11 +100,11 @@ public class FullScreenMonitorService : IFullScreenMonitorService
                 0,
                 WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
 
-            LogAudit($"[HOOK REGISTERED] SetWinEventHook = 0x{_winEventHook.ToInt64():X}");
+            AppLog.Write($"[HOOK REGISTERED] SetWinEventHook = 0x{_winEventHook.ToInt64():X}");
         }
         catch (Exception ex)
         {
-            LogAudit($"[HOOK ERROR] SetWinEventHook failed: {ex.Message}");
+            AppLog.Write($"[HOOK ERROR] SetWinEventHook failed: {ex.Message}");
         }
     }
 
@@ -121,7 +116,7 @@ public class FullScreenMonitorService : IFullScreenMonitorService
             _isRunning = false;
         }
 
-        LogAudit("[SERVICE STOP] FullScreenMonitorService stopping...");
+        AppLog.Write("[SERVICE STOP] FullScreenMonitorService stopping...");
         _pollTimer.Stop();
 
         if (_winEventHook != IntPtr.Zero)
@@ -129,11 +124,11 @@ public class FullScreenMonitorService : IFullScreenMonitorService
             try
             {
                 UnhookWinEvent(_winEventHook);
-                LogAudit("[HOOK UNHOOKED] WinEventHook successfully unhooked.");
+                AppLog.Write("[HOOK UNHOOKED] WinEventHook successfully unhooked.");
             }
             catch (Exception ex)
             {
-                LogAudit($"[HOOK ERROR] UnhookWinEvent failed: {ex.Message}");
+                AppLog.Write($"[HOOK ERROR] UnhookWinEvent failed: {ex.Message}");
             }
             _winEventHook = IntPtr.Zero;
         }
@@ -162,7 +157,7 @@ public class FullScreenMonitorService : IFullScreenMonitorService
         }
         catch (Exception ex)
         {
-            LogAudit($"[EXCEPTION] CheckAndUpdateState failed: {ex}");
+            AppLog.Write($"[EXCEPTION] CheckAndUpdateState failed: {ex}");
         }
         finally
         {
@@ -239,7 +234,7 @@ public class FullScreenMonitorService : IFullScreenMonitorService
         }
         catch (Exception ex)
         {
-            LogAudit($"[EXCEPTION] SHQueryUserNotificationState failed: {ex.Message}");
+            AppLog.Write($"[EXCEPTION] SHQueryUserNotificationState failed: {ex.Message}");
         }
 
         // 2. Retrieve active foreground window
@@ -329,10 +324,6 @@ public class FullScreenMonitorService : IFullScreenMonitorService
 
         if (isFullScreen && !_isFullScreenActive)
         {
-            var sbTitle = new StringBuilder(256);
-            GetWindowText(hWnd, sbTitle, 256);
-            string title = sbTitle.ToString();
-
             string procName = "Unknown";
             try
             {
@@ -344,35 +335,10 @@ public class FullScreenMonitorService : IFullScreenMonitorService
             }
             catch { }
 
-            LogAudit($"[FULLSCREEN DETECTED] Proc: '{procName}' | Title: '{title}' | Rect: [{rect.Left},{rect.Top},{rect.Right},{rect.Bottom}] | Mon: [{mi.rcMonitor.Left},{mi.rcMonitor.Top},{mi.rcMonitor.Right},{mi.rcMonitor.Bottom}] | Style: 0x{style:X8}");
+            AppLog.Write($"[FULLSCREEN DETECTED] Proc: '{procName}' | Rect: [{rect.Left},{rect.Top},{rect.Right},{rect.Bottom}] | Mon: [{mi.rcMonitor.Left},{mi.rcMonitor.Top},{mi.rcMonitor.Right},{mi.rcMonitor.Bottom}] | Style: 0x{style:X8}");
         }
 
         return isFullScreen;
-    }
-
-    public static void LogAudit(string message)
-    {
-        try
-        {
-            lock (_logLock)
-            {
-                string line = $"[{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss.fff}] {message}";
-                Directory.CreateDirectory(Path.GetDirectoryName(LogFilePath)!);
-
-                // Rotate log if it exceeds 1MB to prevent disk exhaustion
-                var fileInfo = new FileInfo(LogFilePath);
-                if (fileInfo.Exists && fileInfo.Length > 1024 * 1024)
-                {
-                    string oldPath = LogFilePath + ".old";
-                    if (File.Exists(oldPath)) File.Delete(oldPath);
-                    File.Move(LogFilePath, oldPath);
-                }
-
-                File.AppendAllText(LogFilePath, line + Environment.NewLine);
-                Debug.WriteLine(line);
-            }
-        }
-        catch { }
     }
 
     public void Dispose()
@@ -445,8 +411,6 @@ public class FullScreenMonitorService : IFullScreenMonitorService
             return GetWindowLong32(hWnd, nIndex);
     }
 
-    [DllImport("user32.dll")]
-    private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
 
     [StructLayout(LayoutKind.Sequential)]
     public struct POINT

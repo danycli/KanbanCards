@@ -6,6 +6,14 @@ namespace KanbanCards.Services;
 
 public static class NoteTemplateFactory
 {
+    /// <summary>Every template with its menu name, so all menus offer the same list.</summary>
+    public static readonly (string Id, string Name)[] Templates =
+    {
+        ("meeting", "Meeting notes"),
+        ("daily", "Daily plan"),
+        ("idea", "Idea")
+    };
+
     public static Note Create(string templateId) => templateId.ToLowerInvariant() switch
     {
         "meeting" => new Note

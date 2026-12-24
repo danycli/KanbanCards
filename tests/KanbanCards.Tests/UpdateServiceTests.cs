@@ -590,7 +590,7 @@ public class UpdateServiceTests
         using var updateService = new UpdateService(settingsService, fakeHandler)
         {
             IsInstalled = true,
-            SignerOf = (_, _) => null,
+            SignerOf = (_, _) => "CN=Official Publisher",
             DownloadDirectoryOverride = tempFolder
         };
 
@@ -803,6 +803,39 @@ public class UpdateServiceTests
 
         Assert.True(success, updateService.StatusMessage);
         Assert.Equal(UpdateStep.Idle, updateService.Step);
+    }
+
+    [Fact]
+    public async Task Security_UnverifiableInstaller_IsNeverStarted()
+    {
+        var installerBytes = Encoding.UTF8.GetBytes("PAYLOAD");
+        var tempFolder = Path.Combine(Path.GetTempPath(), "KC-Test-" + Guid.NewGuid().ToString("N"));
+        var started = false;
+        using var updateService = new UpdateService(new MemorySettingsService(), new FakeHttpMessageHandler
+        {
+            // The release promises a checksum, but it cannot be fetched.
+            OnSend = req => req.RequestUri!.ToString().EndsWith("SHA256SUMS")
+                ? new HttpResponseMessage(HttpStatusCode.NotFound)
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(installerBytes) }
+        })
+        {
+            IsInstalled = true,
+            SignerOf = (_, _) => null,
+            DownloadDirectoryOverride = tempFolder,
+            StartProcess = _ => { started = true; return null; }
+        };
+
+        var success = await updateService.DownloadAndInstallUpdateAsync(new UpdateInfo
+        {
+            Version = "2.0.0",
+            InstallerAsset = new ReleaseAsset { Name = "KanbanCardsSetup.exe", DownloadUrl = "https://example.test/KanbanCardsSetup.exe", Size = installerBytes.Length },
+            ChecksumAsset = new ReleaseAsset { Name = "SHA256SUMS", DownloadUrl = "https://example.test/SHA256SUMS" }
+        });
+
+        Assert.False(success);
+        Assert.False(started);
+        Assert.Equal(UpdateStep.Failed, updateService.Step);
+        Assert.Empty(Directory.GetFiles(tempFolder));
     }
 
     // =========================================================================

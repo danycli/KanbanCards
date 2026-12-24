@@ -78,16 +78,18 @@ public class TrayService : ITrayService
         };
 
         // Add Note
-        var addNoteItem = CreateMenuItem("Add Note", "\uE710", "#6366F1", (s, e) =>
+        var addNoteItem = CreateMenuItem("New card", "\uE710", "#6366F1", (s, e) =>
         {
             _serviceProvider.GetRequiredService<IEditorService>().OpenEditor(new Models.Note(), true);
         });
 
-        var captureClipboardItem = CreateMenuItem("Capture Clipboard", "\uE8C8", "#8B5CF6", (s, e) => CaptureClipboard());
-        var templatesItem = CreateMenuItem("New from Template", "\uE8A5", "#0EA5E9", (s, e) => OpenTemplate("idea"));
+        var captureClipboardItem = CreateMenuItem("Capture clipboard", "\uE8C8", "#8B5CF6", (s, e) => CaptureClipboard());
+        var templatesItem = CreateMenuItem("New from template", "\uE8A5", "#0EA5E9", null);
+        foreach (var (id, name) in NoteTemplateFactory.Templates)
+            templatesItem.Items.Add(CreateMenuItem(name, "\uE70B", "#0EA5E9", (_, _) => OpenTemplate(id)));
 
         // View Notes
-        var viewNotesItem = CreateMenuItem("View Notes", "\uE8F1", "#3B82F6", (s, e) =>
+        var viewNotesItem = CreateMenuItem("Open board", "\uE8F1", "#3B82F6", (s, e) =>
         {
             OpenMainWindow();
         });
@@ -119,7 +121,7 @@ public class TrayService : ITrayService
         // Exit
         var exitItem = CreateMenuItem("Exit", "\uE7E8", "#EF4444", (s, e) =>
         {
-            Application.Current.Shutdown();
+            App.RequestExit();
         });
 
         menu.Items.Add(addNoteItem);
@@ -140,7 +142,7 @@ public class TrayService : ITrayService
         }
         catch (Exception ex)
         {
-            FullScreenMonitorService.LogAudit($"[TRAY WARNING] ForceCreate non-fatal error: {ex.Message}");
+            AppLog.Write($"[TRAY WARNING] ForceCreate non-fatal error: {ex.Message}");
         }
     }
 
@@ -153,15 +155,15 @@ public class TrayService : ITrayService
         {
             if (!System.Windows.Clipboard.ContainsText())
             {
-                System.Windows.MessageBox.Show("There is no text in the clipboard yet.", "Kanban Cards", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+                AppToastService.Show("Nothing to capture", "Copy some text first, then capture it as a card.", false);
                 return;
             }
             var text = System.Windows.Clipboard.GetText(System.Windows.TextDataFormat.UnicodeText);
             if (string.IsNullOrWhiteSpace(text)) return;
             if (text.Length > 20000)
             {
-                var answer = System.Windows.MessageBox.Show("This text is long. Capture the first 20,000 characters?", "Kanban Cards", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
-                if (answer != System.Windows.MessageBoxResult.Yes) return;
+                if (Views.PromptDialog.Ask(null, Views.PromptKind.Question, "Capture part of this text?",
+                        "The clipboard text is long. Only the first 20,000 characters fit on a card.", "Cancel", "Capture") != 1) return;
                 text = text[..20000];
             }
             var lines = text.Replace("\r\n", "\n").Split('\n');
@@ -172,10 +174,14 @@ public class TrayService : ITrayService
             if (title.Length > 100) { description = title[100..] + Environment.NewLine + description; title = title[..100]; }
             _serviceProvider.GetRequiredService<IEditorService>().OpenEditor(new Models.Note { Title = title, Description = description }, true);
         }
-        catch (Exception ex) { FullScreenMonitorService.LogAudit($"[CLIPBOARD CAPTURE] {ex.Message}"); }
+        catch (Exception ex)
+        {
+            AppLog.Write($"[CLIPBOARD CAPTURE] {ex.Message}");
+            AppToastService.Show("Could not read the clipboard", "Another app may be using it. Please try again.", false);
+        }
     }
 
-    private MenuItem CreateMenuItem(string title, string glyph, string iconColorHex, RoutedEventHandler onClick)
+    private MenuItem CreateMenuItem(string title, string glyph, string iconColorHex, RoutedEventHandler? onClick)
     {
         var converter = new BrushConverter();
         var fg = (Brush)converter.ConvertFromString(iconColorHex)!;
@@ -197,7 +203,7 @@ public class TrayService : ITrayService
             Style = (Style)Application.Current.FindResource("ModernMenuItemStyle"),
             Icon = iconBlock
         };
-        item.Click += onClick;
+        if (onClick != null) item.Click += onClick;
         return item;
     }
 
@@ -228,6 +234,7 @@ public class TrayService : ITrayService
         }
 
         var settingsWindow = _serviceProvider.GetRequiredService<Views.SettingsWindow>();
+        settingsWindow.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         settingsWindow.Show();
         settingsWindow.Activate();
     }

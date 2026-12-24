@@ -62,7 +62,7 @@ public class AppLogicTests
         await vm.LoadNotesAsync();
         Assert.True(vm.CanReorder);
 
-        await vm.ReorderLaneAsync(NoteStatus.Inbox, new[] { 2, 1 });
+        await vm.MoveNoteInLaneAsync(vm.InboxNotes[0], 1);
         Assert.Equal(new[] { 2, 1 }, vm.InboxNotes.Select(note => note.Id));
 
         var inboxCard = vm.InboxNotes.Single(note => note.Id == 1);
@@ -101,7 +101,7 @@ public class AppLogicTests
         vm.IsArchiveView = true;
         await vm.LoadNotesAsync();
         Assert.False(vm.CanReorder);
-        Assert.Equal("1 note", vm.NoteCountText);
+        Assert.Equal("1 card", vm.NoteCountText);
     }
 
     [Theory]
@@ -383,7 +383,7 @@ public class AppLogicTests
     [Fact]
     public void NoteEditorWindow_PreviewKeyDown_HandlesEscapeAndCtrlEnter()
     {
-        var thread = new System.Threading.Thread(() =>
+        Sta.Run(() =>
         {
             var noteService = new MockNoteService();
             var note = new Note { Id = 5, Title = "Test Note" };
@@ -425,15 +425,12 @@ public class AppLogicTests
             vm.OkCommand.Execute(null);
             Assert.True(saveRequested);
         });
-        thread.SetApartmentState(System.Threading.ApartmentState.STA);
-        thread.Start();
-        thread.Join();
     }
 
     [Fact]
     public void NoteEditorWindow_ResizeGrip_UpdatesWidthAndHeightWithMinConstraints()
     {
-        var thread = new System.Threading.Thread(() =>
+        Sta.Run(() =>
         {
             var noteService = new MockNoteService();
             var note = new Note { Id = 6, Title = "Resize Test" };
@@ -455,9 +452,6 @@ public class AppLogicTests
             Assert.Equal(320, window.Width);
             Assert.Equal(360, window.Height);
         });
-        thread.SetApartmentState(System.Threading.ApartmentState.STA);
-        thread.Start();
-        thread.Join();
     }
 
     [Fact]
@@ -516,7 +510,7 @@ public class AppLogicTests
     [Fact]
     public void MainWindow_Closing_HidesWindowInsteadOfDestroying_WhenNotShuttingDown()
     {
-        var thread = new System.Threading.Thread(() =>
+        Sta.Run(() =>
         {
             App.IsShuttingDown = false;
             var noteService = new MockNoteService();
@@ -540,9 +534,6 @@ public class AppLogicTests
             window.HandleClosing(shutdownArgs);
             Assert.False(shutdownArgs.Cancel);
         });
-        thread.SetApartmentState(System.Threading.ApartmentState.STA);
-        thread.Start();
-        thread.Join();
     }
 
     private class SimpleServiceProvider : IServiceProvider
@@ -782,7 +773,7 @@ public class AppLogicTests
     [Fact]
     public void TrayService_OpenSettingsWindow_ActivatesExistingInstanceWithoutDuplicates()
     {
-        var thread = new System.Threading.Thread(() =>
+        Sta.Run(() =>
         {
             var services = new ServiceCollection();
             var settingsService = new MockSettingsService();
@@ -804,9 +795,6 @@ public class AppLogicTests
             });
             Assert.Null(ex);
         });
-        thread.SetApartmentState(System.Threading.ApartmentState.STA);
-        thread.Start();
-        thread.Join();
     }
 
     [Fact]
@@ -848,7 +836,7 @@ public class AppLogicTests
     [Fact]
     public void MainWindow_PreviewKeyDown_HandlesEscapeAndAcceleratorsSafely()
     {
-        var thread = new System.Threading.Thread(() =>
+        Sta.Run(() =>
         {
             var noteService = new MockNoteService();
             var editorService = new MockEditorService();
@@ -872,9 +860,6 @@ public class AppLogicTests
             Assert.True(keyArgs.Handled);
             Assert.Empty(vm.SearchText);
         });
-        thread.SetApartmentState(System.Threading.ApartmentState.STA);
-        thread.Start();
-        thread.Join();
     }
 
     [Fact]

@@ -1,8 +1,9 @@
 using System;
+using System.Linq;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 using KanbanCards.Services;
 using KanbanCards.ViewModels;
 
@@ -25,9 +26,8 @@ public interface INoteEditorWindow
 
 public partial class NoteEditorWindow : Window, INoteEditorWindow
 {
-    private bool _allowCloseAfterSave;
-    private bool _closePending;
     private bool _isClosed;
+    private bool _closePending;
 
     public NoteEditorViewModel ViewModel { get; }
 
@@ -44,46 +44,44 @@ public partial class NoteEditorWindow : Window, INoteEditorWindow
         ViewModel = viewModel;
         DataContext = viewModel;
         viewModel.RequestClose += Close;
+        viewModel.ConfirmDiscardDraft ??= () => PromptDialog.AskAboutDraft(this);
+        viewModel.ConfirmDelete ??= () => PromptDialog.ConfirmDelete(this, viewModel.Note.SingleLineTitle);
 
-        Loaded += (s, e) =>
+        Loaded += (_, _) =>
         {
-            if (TitleBox != null)
-            {
-                TitleBox.Focus();
-                if (string.IsNullOrEmpty(ViewModel.Title))
-                {
-                    TitleBox.CaretIndex = 0;
-                }
-                else
-                {
-                    TitleBox.CaretIndex = TitleBox.Text.Length;
-                }
-            }
+            if (TitleBox == null) return;
+            TitleBox.Focus();
+            TitleBox.CaretIndex = TitleBox.Text.Length;
+            PlayOpenAnimation();
         };
     }
 
+    /// <summary>
+    /// Every way of closing (Done, Escape, Alt+F4) ends here. The window only goes away
+    /// once the view model has stored its text or the user has agreed to discard it.
+    /// </summary>
     protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
-        if (_allowCloseAfterSave || ViewModel.IsNew)
+        base.OnClosing(e);
+        if (e.Cancel || ViewModel.IsCloseApproved) return;
+
+        if (App.IsShuttingDown)
         {
-            base.OnClosing(e);
+            ViewModel.SaveBeforeShutdown();
             return;
         }
 
         e.Cancel = true;
         if (_closePending) return;
         _closePending = true;
-        bool saved;
-        try { saved = await ViewModel.FlushAutosaveAsync(); }
-        finally { _closePending = false; }
-        if (!saved) return;
-
-        _allowCloseAfterSave = true;
-        _ = Dispatcher.BeginInvoke(new Action(() =>
+        try
         {
-            if (!_isClosed && IsVisible)
-                Close();
-        }), System.Windows.Threading.DispatcherPriority.Background);
+            // Leave the closing event first; WPF refuses to close a window from inside it.
+            await System.Windows.Threading.Dispatcher.Yield();
+            if (await ViewModel.TryApproveCloseAsync() && !_isClosed) Close();
+        }
+        catch (Exception ex) { AppLog.Write($"[EDITOR] Closing failed: {ex}"); }
+        finally { _closePending = false; }
     }
 
     protected override void OnClosed(EventArgs e)
@@ -93,24 +91,101 @@ public partial class NoteEditorWindow : Window, INoteEditorWindow
         base.OnClosed(e);
     }
 
-    protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         HandlePreviewKeyDown(e);
         base.OnPreviewKeyDown(e);
     }
 
-    internal void HandlePreviewKeyDown(System.Windows.Input.KeyEventArgs e)
+    internal void HandlePreviewKeyDown(KeyEventArgs e)
     {
-        if (e.Key == System.Windows.Input.Key.Escape)
+        if (e.Key == Key.Escape)
         {
             ViewModel.CloseCommand.Execute(null);
             e.Handled = true;
         }
-        else if (e.Key == System.Windows.Input.Key.Enter && (System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control) == System.Windows.Input.ModifierKeys.Control)
+        else if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
         {
             ViewModel.OkCommand.Execute(null);
             e.Handled = true;
         }
+    }
+
+    // A title is one line on the board, so Enter moves on to the text instead of adding a break.
+    private void TitleBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None) return;
+        DescBox.Focus();
+        DescBox.CaretIndex = DescBox.Text.Length;
+        e.Handled = true;
+    }
+
+    private void NewStepBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.None) return;
+        ViewModel.AddChecklistItemCommand.Execute(null);
+        NewStepBox.BringIntoView();
+        e.Handled = true;
+    }
+
+    private void NewTagBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            ViewModel.AddTagCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Back && !e.IsRepeat && NewTagBox.Text.Length == 0 && ViewModel.Tags.LastOrDefault() is { } last)
+        {
+            ViewModel.RemoveTagCommand.Execute(last);
+            e.Handled = true;
+        }
+    }
+
+    // The text grows inside the note's own scroll area, so the caret has to be kept in view by hand.
+    private void DescBox_SelectionChanged(object sender, RoutedEventArgs e)
+    {
+        if (!DescBox.IsKeyboardFocused) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            var caret = DescBox.GetRectFromCharacterIndex(DescBox.CaretIndex);
+            if (!caret.IsEmpty) DescBox.BringIntoView(new Rect(caret.X, caret.Y - 6, 1, caret.Height + 14));
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private void DueButton_Click(object sender, RoutedEventArgs e)
+    {
+        DueCalendar.DisplayDate = ViewModel.DueDate ?? DateTime.Today;
+        DuePopup.IsOpen = true;
+    }
+
+    private void QuickDate_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string days }) return;
+        ViewModel.DueDate = DateTime.Today.AddDays(int.Parse(days));
+        DueCalendar.DisplayDate = ViewModel.DueDate.Value;
+    }
+
+    private void DueCalendar_SelectedDatesChanged(object? sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        // A calendar keeps the mouse captured after a click, which would swallow the next one.
+        if (Mouse.Captured is System.Windows.Controls.Primitives.CalendarItem) Mouse.Capture(null);
+    }
+
+    private void DuePopup_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape) return;
+        DuePopup.IsOpen = false;
+        DueButton.Focus();
+        e.Handled = true;
+    }
+
+    private void PlayOpenAnimation()
+    {
+        if (!SystemParameters.ClientAreaAnimation) return;
+        CardTranslate.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(12, 0, TimeSpan.FromMilliseconds(140)) { EasingFunction = MotionSystem.CubicOut });
+        CardBorder.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(100)));
     }
 
     internal void ResizeGrip_DragDelta(object sender, System.Windows.Controls.Primitives.DragDeltaEventArgs e)
@@ -133,7 +208,7 @@ public partial class NoteEditorWindow : Window, INoteEditorWindow
             ? MotionSystem.QuadOut 
             : MotionSystem.CubicInOut;
 
-        double targetScale = isGrabbed ? 1.05 : 1.0;
+        double targetScale = isGrabbed ? 1.03 : 1.0;
         double targetY = isGrabbed ? -5.0 : 0.0;
 
         var scaleAnim = new DoubleAnimation(targetScale, duration) { EasingFunction = easing };
@@ -161,7 +236,7 @@ public partial class NoteEditorWindow : Window, INoteEditorWindow
         var tReturn = KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(180));
 
         var scaleAnim = new DoubleAnimationUsingKeyFrames();
-        scaleAnim.KeyFrames.Add(new EasingDoubleKeyFrame(1.05, tExpand, MotionSystem.QuadOut));
+        scaleAnim.KeyFrames.Add(new EasingDoubleKeyFrame(1.03, tExpand, MotionSystem.QuadOut));
         scaleAnim.KeyFrames.Add(new EasingDoubleKeyFrame(1.0, tReturn, MotionSystem.CubicInOut));
 
         var translateYAnim = new DoubleAnimationUsingKeyFrames();
@@ -173,9 +248,9 @@ public partial class NoteEditorWindow : Window, INoteEditorWindow
         CardTranslate.BeginAnimation(TranslateTransform.YProperty, translateYAnim, HandoffBehavior.SnapshotAndReplace);
     }
 
-    private void Window_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed)
+        if (e.LeftButton == MouseButtonState.Pressed)
         {
             e.Handled = true;
             AnimateGrabState(isGrabbed: true);

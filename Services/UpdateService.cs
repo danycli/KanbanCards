@@ -126,7 +126,7 @@ public class UpdateService : IUpdateService, IDisposable
         if (_periodicTimer != null)
             return;
 
-        FullScreenMonitorService.LogAudit($"[UPDATE SERVICE] Starting background checks. FirstCheckDelay={FirstCheckDelay.TotalSeconds:F0}s, PeriodicInterval={PeriodicCheckInterval.TotalMinutes:F0}m");
+        AppLog.Write($"[UPDATE SERVICE] Starting background checks. FirstCheckDelay={FirstCheckDelay.TotalSeconds:F0}s, PeriodicInterval={PeriodicCheckInterval.TotalMinutes:F0}m");
 
         _periodicTimer = new System.Timers.Timer
         {
@@ -136,7 +136,7 @@ public class UpdateService : IUpdateService, IDisposable
 
         _periodicTimer.Elapsed += async (_, _) =>
         {
-            FullScreenMonitorService.LogAudit("[UPDATE SERVICE] Periodic timer elapsed. Triggering update check...");
+            AppLog.Write("[UPDATE SERVICE] Periodic timer elapsed. Triggering update check...");
             try
             {
                 var settings = _settingsService.LoadSettings();
@@ -146,12 +146,12 @@ public class UpdateService : IUpdateService, IDisposable
                 }
                 else
                 {
-                    FullScreenMonitorService.LogAudit("[UPDATE SERVICE] AutoCheckForUpdates is disabled in settings. Skipping check.");
+                    AppLog.Write("[UPDATE SERVICE] AutoCheckForUpdates is disabled in settings. Skipping check.");
                 }
             }
             catch (Exception ex)
             {
-                FullScreenMonitorService.LogAudit($"[UPDATE SERVICE] Background check error: {ex.Message}");
+                AppLog.Write($"[UPDATE SERVICE] Background check error: {ex.Message}");
             }
             finally
             {
@@ -174,7 +174,7 @@ public class UpdateService : IUpdateService, IDisposable
     {
         if (_periodicTimer != null)
         {
-            FullScreenMonitorService.LogAudit("[UPDATE SERVICE] Stopping background checks.");
+            AppLog.Write("[UPDATE SERVICE] Stopping background checks.");
             _periodicTimer.Stop();
             _periodicTimer.Dispose();
             _periodicTimer = null;
@@ -186,7 +186,7 @@ public class UpdateService : IUpdateService, IDisposable
         if (IsBusy && Step != UpdateStep.Checking)
             return LatestRelease;
 
-        FullScreenMonitorService.LogAudit($"[UPDATE SERVICE] CheckForUpdatesAsync called (manual={manual}, url={EffectiveApiUrl})");
+        AppLog.Write($"[UPDATE SERVICE] CheckForUpdatesAsync called (manual={manual}, url={EffectiveApiUrl})");
         SetState(UpdateStep.Checking, 0, "Checking for updates...");
 
         try
@@ -242,13 +242,12 @@ public class UpdateService : IUpdateService, IDisposable
             var latestVersionStr = $"{latestParsedVersion.Major}.{latestParsedVersion.Minor}.{Math.Max(0, latestParsedVersion.Build)}";
             LatestVersion = latestVersionStr;
 
+            _settingsService.UpdateSettings(stored => stored.LastUpdateCheckTime = DateTime.UtcNow);
             var settings = _settingsService.LoadSettings();
-            settings.LastUpdateCheckTime = DateTime.UtcNow;
-            _settingsService.SaveSettings(settings);
 
             if (!IsNewer(tagName, CurrentVersion))
             {
-                FullScreenMonitorService.LogAudit($"[UPDATE SERVICE] App is up to date: Current={CurrentVersion}, Latest={tagName}. No update needed.");
+                AppLog.Write($"[UPDATE SERVICE] App is up to date: Current={CurrentVersion}, Latest={tagName}. No update needed.");
                 SetState(UpdateStep.Idle, 0, $"Kanban Cards is up to date (v{CurrentVersion}).");
                 RaiseCheckCompleted($"Kanban Cards is up to date (v{CurrentVersion}).");
                 return null;
@@ -306,13 +305,13 @@ public class UpdateService : IUpdateService, IDisposable
 
             // Duplicate notification prevention
             bool shouldNotify = manual || !string.Equals(settings.LastDismissedUpdateVersion, latestVersionStr, StringComparison.OrdinalIgnoreCase);
-            FullScreenMonitorService.LogAudit($"[UPDATE SERVICE] Check complete: v{latestVersionStr} available. shouldNotify={shouldNotify} (manual={manual}, dismissed={settings.LastDismissedUpdateVersion})");
+            AppLog.Write($"[UPDATE SERVICE] Check complete: v{latestVersionStr} available. shouldNotify={shouldNotify} (manual={manual}, dismissed={settings.LastDismissedUpdateVersion})");
 
             if (shouldNotify)
             {
                 DispatchOnUI(() =>
                 {
-                    FullScreenMonitorService.LogAudit($"[UPDATE SERVICE] Invoking UpdateAvailable event for v{latestVersionStr}");
+                    AppLog.Write($"[UPDATE SERVICE] Invoking UpdateAvailable event for v{latestVersionStr}");
                     UpdateAvailable?.Invoke(this, updateInfo);
                 });
             }
@@ -321,7 +320,7 @@ public class UpdateService : IUpdateService, IDisposable
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or JsonException)
         {
-            FullScreenMonitorService.LogAudit($"[UPDATE SERVICE] Network/IO error checking updates: {ex.Message}");
+            AppLog.Write($"[UPDATE SERVICE] Network/IO error checking updates: {ex.Message}");
             SetState(UpdateStep.Idle, 0, "Could not connect to GitHub.");
             RaiseCheckCompleted("Could not connect to GitHub.");
             return null;
@@ -385,9 +384,10 @@ public class UpdateService : IUpdateService, IDisposable
                         expectedChecksum = ParseChecksum(checksumText, installer.Name);
                     }
                 }
-                catch
+                catch (Exception ex) when (ex is HttpRequestException or IOException || ex is TaskCanceledException && !cancellationToken.IsCancellationRequested)
                 {
-                    // If checksum file cannot be downloaded, proceed with signature verification
+                    // Without a checksum the installer is only accepted when its signature proves the publisher.
+                    AppLog.Write($"[UPDATE SERVICE] Checksum download failed: {ex.Message}");
                 }
             }
 
@@ -451,6 +451,7 @@ public class UpdateService : IUpdateService, IDisposable
             }
 
             // 4. Verify Authenticode digital signature if the running application is signed
+            var isPublisherVerified = false;
             var ownProcessPath = OwnProgram;
             if (!string.IsNullOrWhiteSpace(ownProcessPath) && File.Exists(ownProcessPath))
             {
@@ -464,7 +465,16 @@ public class UpdateService : IUpdateService, IDisposable
                         SetState(UpdateStep.Failed, 0, "Installer signature does not match application publisher.");
                         return false;
                     }
+                    isPublisherVerified = true;
                 }
+            }
+
+            // Never run a download that neither a published checksum nor a matching publisher vouches for.
+            if (string.IsNullOrWhiteSpace(expectedChecksum) && !isPublisherVerified)
+            {
+                try { File.Delete(partFile); } catch { }
+                SetState(UpdateStep.Failed, 0, "The update could not be verified, so it was not installed. Try again later or use the release page.");
+                return false;
             }
 
             // Move completed download into place
@@ -508,7 +518,7 @@ public class UpdateService : IUpdateService, IDisposable
             if (setupProcess != null)
             {
                 SetState(UpdateStep.Idle, 0, "Installer running.");
-                FullScreenMonitorService.LogAudit("[UPDATE SERVICE] Installer launched successfully. Initiating clean application shutdown...");
+                AppLog.Write("[UPDATE SERVICE] Installer launched successfully. Initiating clean application shutdown...");
 
                 // Spawn a detached watcher to guarantee the updated application is automatically launched
                 // immediately after the installer process finishes.
@@ -529,11 +539,11 @@ public class UpdateService : IUpdateService, IDisposable
                         WindowStyle = ProcessWindowStyle.Hidden
                     };
                     Process.Start(watcherPsi);
-                    FullScreenMonitorService.LogAudit($"[UPDATE SERVICE] Auto-relaunch watcher scheduled for '{installedAppPath}' once PID {setupProcess.Id} exits.");
+                    AppLog.Write($"[UPDATE SERVICE] Auto-relaunch watcher scheduled for '{installedAppPath}' once PID {setupProcess.Id} exits.");
                 }
                 catch (Exception ex)
                 {
-                    FullScreenMonitorService.LogAudit($"[UPDATE SERVICE] Failed to schedule auto-relaunch watcher: {ex.Message}");
+                    AppLog.Write($"[UPDATE SERVICE] Failed to schedule auto-relaunch watcher: {ex.Message}");
                 }
 
                 _ = Task.Run(async () =>
@@ -541,7 +551,7 @@ public class UpdateService : IUpdateService, IDisposable
                     await Task.Delay(1000);
                     DispatchOnUI(() =>
                     {
-                        Application.Current?.Shutdown();
+                        App.RequestExit();
                     });
                 });
 
@@ -571,13 +581,15 @@ public class UpdateService : IUpdateService, IDisposable
 
     public void DismissUpdate(string version)
     {
-        var settings = _settingsService.LoadSettings();
-        settings.LastDismissedUpdateVersion = version;
-        _settingsService.SaveSettings(settings);
+        _settingsService.UpdateSettings(stored => stored.LastDismissedUpdateVersion = version);
     }
 
     private string GetInstalledAppExecutablePath()
     {
+        // The running app knows best where it lives; the registry is only needed when hosted by something else.
+        if (string.Equals(Path.GetFileName(OwnProgram), "KanbanCards.exe", StringComparison.OrdinalIgnoreCase) && File.Exists(OwnProgram))
+            return OwnProgram!;
+
         // 1. Check registry install location (HKLM / HKCU)
         try
         {

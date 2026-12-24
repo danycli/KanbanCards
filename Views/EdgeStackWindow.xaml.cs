@@ -12,12 +12,13 @@ namespace KanbanCards.Views;
 
 public partial class EdgeStackWindow : Window
 {
-    private EdgeStackViewModel _viewModel;
+    private readonly EdgeStackViewModel _viewModel;
     private readonly IEditorService _editorService;
     private readonly ISettingsService _settingsService;
     private readonly IFullScreenMonitorService _fullScreenMonitorService;
     private readonly MotionCoordinator _motionCoordinator = new();
     private bool _isHovering;
+    private string _lastAction = string.Empty;
 
     public EdgeStackWindow(
         EdgeStackViewModel viewModel, 
@@ -45,6 +46,7 @@ public partial class EdgeStackWindow : Window
         _fullScreenMonitorService = fullScreenMonitorService;
         DataContext = _viewModel;
 
+        _viewModel.StackChanged += OnStackChanged;
         _settingsService.SettingsChanged += OnSettingsChanged;
         _fullScreenMonitorService.FullScreenChanged += OnFullScreenChanged;
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
@@ -54,10 +56,30 @@ public partial class EdgeStackWindow : Window
     {
         Dispatcher.InvokeAsync(() =>
         {
-            FullScreenMonitorService.LogAudit($"[EVENT RECEIVED] FullScreenChanged: isFullScreen={isFullScreen}");
             UpdateVisibility();
         });
     }
+
+    // New cards need their containers before they can slide to where the stack currently is.
+    private void OnStackChanged() =>
+        Dispatcher.InvokeAsync(() => UpdateExpandedState(_viewModel.IsExpanded), System.Windows.Threading.DispatcherPriority.Loaded);
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        // A tool window stays out of Alt+Tab; the stack is part of the desktop, not a window to switch to.
+        var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        SetWindowLongPtr(handle, ExtendedStyle, GetWindowLongPtr(handle, ExtendedStyle) | ToolWindow);
+    }
+
+    private const int ExtendedStyle = -20;
+    private const nint ToolWindow = 0x80;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern nint GetWindowLongPtr(nint window, int index);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static extern nint SetWindowLongPtr(nint window, int index, nint value);
 
     private void OnSettingsChanged()
     {
@@ -67,40 +89,30 @@ public partial class EdgeStackWindow : Window
     public void UpdateVisibility()
     {
         var settings = _settingsService.LoadSettings();
-        FullScreenMonitorService.LogAudit($"[OVERLAY UPDATE] ShowNotesOnDesktop={settings.ShowNotesOnDesktop}, IsFullScreenActive={_fullScreenMonitorService.IsFullScreenActive}, Visibility={this.Visibility}");
 
-        // Full-screen suppression has absolute priority over ordinary visibility conditions
-        if (_fullScreenMonitorService.IsFullScreenActive)
+        // A full-screen app always wins over the user's preference.
+        if (_fullScreenMonitorService.IsFullScreenActive || !settings.ShowNotesOnDesktop)
         {
             _isHovering = false;
-            if (_viewModel.IsExpanded)
-            {
-                _viewModel.IsExpanded = false;
-            }
-            this.Hide();
-            FullScreenMonitorService.LogAudit("[OVERLAY ACTION] Executed Hide() due to active full-screen state.");
+            _viewModel.IsExpanded = false;
+            Hide();
+            LogAction(_fullScreenMonitorService.IsFullScreenActive ? "Hidden: a full-screen app is active." : "Hidden: turned off in settings.");
             return;
         }
 
-        if (settings.ShowNotesOnDesktop)
-        {
-            ApplyWindowPosition(settings.StackPosition);
-            _viewModel.ApplySettings(settings.StackPosition);
-            UpdateExpandedState(_viewModel.IsExpanded);
-            this.Topmost = true;
-            this.Show();
-            FullScreenMonitorService.LogAudit("[OVERLAY ACTION] Executed Show() (Restored to desktop).");
-        }
-        else
-        {
-            _isHovering = false;
-            if (_viewModel.IsExpanded)
-            {
-                _viewModel.IsExpanded = false;
-            }
-            this.Hide();
-            FullScreenMonitorService.LogAudit("[OVERLAY ACTION] Executed Hide() due to ShowNotesOnDesktop=False.");
-        }
+        ApplyWindowPosition(settings.StackPosition);
+        _viewModel.ApplySettings(settings.StackPosition);
+        UpdateExpandedState(_viewModel.IsExpanded);
+        Topmost = true;
+        Show();
+        LogAction($"Shown on the {settings.StackPosition} edge.");
+    }
+
+    private void LogAction(string action)
+    {
+        if (_lastAction == action) return;
+        _lastAction = action;
+        AppLog.Write($"[EDGE STACK] {action}");
     }
 
     internal void ApplyWindowPosition(string stackPosition)
@@ -122,7 +134,6 @@ public partial class EdgeStackWindow : Window
     {
         void Action()
         {
-            FullScreenMonitorService.LogAudit("[DISPLAY CHANGE] Screen resolution or monitor configuration changed. Repositioning EdgeStackWindow.");
             var settings = _settingsService.LoadSettings();
             ApplyWindowPosition(settings.StackPosition);
             UpdateVisibility();
@@ -148,6 +159,7 @@ public partial class EdgeStackWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        _viewModel.StackChanged -= OnStackChanged;
         _settingsService.SettingsChanged -= OnSettingsChanged;
         _fullScreenMonitorService.FullScreenChanged -= OnFullScreenChanged;
         base.OnClosed(e);
@@ -173,7 +185,7 @@ public partial class EdgeStackWindow : Window
             _viewModel.ResetScroll();
             
             // Wait for WPF to generate the new UI containers before animating
-            await Application.Current.Dispatcher.InvokeAsync(() => {
+            await Dispatcher.InvokeAsync(() => {
                 if (!_fullScreenMonitorService.IsFullScreenActive)
                 {
                     UpdateExpandedState(true);
@@ -200,10 +212,7 @@ public partial class EdgeStackWindow : Window
             return;
         }
 
-        if (e.Delta < 0) _viewModel.Scroll(1);
-        else _viewModel.Scroll(-1);
-        
-        UpdateExpandedState(_viewModel.IsExpanded);
+        _viewModel.Scroll(e.Delta < 0 ? 1 : -1);
     }
 
     private void UpdateExpandedState(bool expand)
@@ -215,78 +224,19 @@ public partial class EdgeStackWindow : Window
             ? TimeSpan.Zero
             : TimeSpan.FromMilliseconds(Math.Max(50, 450 - (settings.AnimationSpeed * 3)));
         
-        for (int i = 0; i < NotesList.Items.Count; i++)
+        for (var i = 0; i < NotesList.Items.Count; i++)
         {
-            var container = NotesList.ItemContainerGenerator.ContainerFromIndex(i) as ContentPresenter;
-            if (container != null)
-            {
-                var border = FindVisualChild<Border>(container);
-                if (border != null && border.DataContext is NoteItem item)
-                {
-                    double deltaX = _viewModel.IsLeft
-                        ? (item.ExpandedMargin.Left - item.CollapsedMargin.Left)
-                        : (item.CollapsedMargin.Right - item.ExpandedMargin.Right);
-
-                    double targetX = expand ? deltaX : 0.0;
-
-                    var transform = container.RenderTransform as TranslateTransform;
-                    if (transform == null || transform.IsFrozen)
-                    {
-                        transform = new TranslateTransform();
-                        container.RenderTransform = transform;
-                    }
-
-                    _motionCoordinator.AnimateX(container, transform, targetX, duration, ease);
-                }
-            }
+            if (NotesList.ItemContainerGenerator.ContainerFromIndex(i) is not ContentPresenter container || NotesList.Items[i] is not NoteItem item) continue;
+            Slide(container, item.CollapsedMargin, item.ExpandedMargin);
         }
-        
-        var addButton = (Border)this.FindName("AddButtonBorder");
-        if (addButton != null)
+        Slide(AddButtonHost, _viewModel.CollapsedAddMargin, _viewModel.ExpandedAddMargin);
+
+        void Slide(FrameworkElement element, Thickness collapsed, Thickness expanded)
         {
-            var transform = addButton.RenderTransform as TranslateTransform;
-            if (transform == null)
-            {
-                if (addButton.RenderTransform is TransformGroup tg)
-                {
-                    transform = tg.Children.OfType<TranslateTransform>().FirstOrDefault();
-                    if (transform == null)
-                    {
-                        transform = new TranslateTransform();
-                        tg.Children.Add(transform);
-                    }
-                }
-                else
-                {
-                    var tgNew = new TransformGroup();
-                    if (addButton.RenderTransform != null && !addButton.RenderTransform.IsFrozen)
-                    {
-                        tgNew.Children.Add(addButton.RenderTransform);
-                    }
-                    transform = new TranslateTransform();
-                    tgNew.Children.Add(transform);
-                    addButton.RenderTransform = tgNew;
-                }
-            }
-
-            double addDeltaX = _viewModel.IsLeft
-                ? (_viewModel.ExpandedAddMargin.Left - _viewModel.CollapsedAddMargin.Left)
-                : (_viewModel.CollapsedAddMargin.Right - _viewModel.ExpandedAddMargin.Right);
-
-            double targetAddX = expand ? addDeltaX : 0.0;
-            _motionCoordinator.AnimateX(addButton, transform, targetAddX, duration, ease);
+            if (element.RenderTransform is not TranslateTransform { IsFrozen: false } transform)
+                element.RenderTransform = transform = new TranslateTransform();
+            var distance = _viewModel.IsLeft ? expanded.Left - collapsed.Left : collapsed.Right - expanded.Right;
+            _motionCoordinator.AnimateX(element, transform, expand ? distance : 0, duration, ease);
         }
-    }
-
-    private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is T t) return t;
-            var result = FindVisualChild<T>(child);
-            if (result != null) return result;
-        }
-        return null;
     }
 }

@@ -11,20 +11,15 @@
         ShowInTaskbar="False"
         ShowActivated="False"
         ResizeMode="NoResize"
+        FontFamily="{StaticResource AppFont}"
         Loaded="Window_Loaded">
 
-    <Border x:Name="CardBorder" Margin="14"
-            Background="#FFFFFF"
-            CornerRadius="16"
-            BorderThickness="1"
-            BorderBrush="#1A000000"
-            Padding="18,16">
-        <Border.RenderTransform>
+    <Grid x:Name="CardRoot" Margin="14">
+        <Grid.RenderTransform>
             <TranslateTransform x:Name="CardTranslate" Y="25"/>
-        </Border.RenderTransform>
-        <Border.Effect>
-            <DropShadowEffect Color="#000000" Opacity="0.18" ShadowDepth="6" BlurRadius="24" Direction="270"/>
-        </Border.Effect>
+        </Grid.RenderTransform>
+        <Border Style="{StaticResource FloatingShadowStyle}" CornerRadius="16"/>
+    <Border Background="White" CornerRadius="16" BorderThickness="1" BorderBrush="{StaticResource HairlineBrush}" Padding="18,16">
 
         <Grid>
             <Grid.RowDefinitions>
@@ -52,18 +47,18 @@
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="Update Available" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center"/>
-                        <Border Background="#6366F1" CornerRadius="6" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <Border Background="#4F46E5" CornerRadius="6" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Version}" FontSize="10.5" FontWeight="Bold" Foreground="#FFFFFF"/>
                         </Border>
                     </StackPanel>
-                    <TextBlock Text="Kanban Cards has a new release." FontSize="11" Foreground="#64748B" Margin="0,1,0,0"/>
+                    <TextBlock Text="Kanban Cards has a new release." FontSize="11" Foreground="#566275" Margin="0,1,0,0"/>
                 </StackPanel>
 
                 <!-- Close Button -->
                 <Button Grid.Column="2" 
                         Command="{Binding DismissCommand}"
                         IsEnabled="{Binding CanInteract}"
-                        Style="{StaticResource EditorCloseButtonStyle}"
+                        Style="{StaticResource CloseButtonStyle}"
                         Width="24" Height="24"
                         VerticalAlignment="Top"
                         ToolTip="Later"/>
@@ -72,7 +67,7 @@
             <!-- ROW 1: Release Notes Bullet Points -->
             <Border Grid.Row="1" Background="#F8FAFC" CornerRadius="10" BorderBrush="#E2E8F0" BorderThickness="1" Padding="12,10" Margin="0,12,0,0">
                 <StackPanel>
-                    <TextBlock Text="WHAT'S NEW" FontSize="10" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,6"/>
+                    <TextBlock Text="WHAT'S NEW" FontSize="10" FontWeight="Bold" Foreground="#566275" Margin="0,0,0,6"/>
                     <ItemsControl ItemsSource="{Binding Changes}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -81,7 +76,7 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="•" FontSize="12" Foreground="#6366F1" Margin="0,0,6,0" VerticalAlignment="Top"/>
+                                    <TextBlock Grid.Column="0" Text="•" FontSize="12" Foreground="#4F46E5" Margin="0,0,6,0" VerticalAlignment="Top"/>
                                     <TextBlock Grid.Column="1" Text="{Binding}" FontSize="11.5" Foreground="#334155" TextWrapping="Wrap" LineHeight="16"/>
                                 </Grid>
                             </DataTemplate>
@@ -94,11 +89,11 @@
             <StackPanel Grid.Row="2" Margin="0,14,0,2" Visibility="{Binding IsDownloading, Converter={StaticResource BooleanToVisibilityConverter}}">
                 <Border CornerRadius="4" Background="#E2E8F0" Height="8" ClipToBounds="True">
                     <ProgressBar Height="8" Minimum="0" Maximum="100" Value="{Binding DownloadPercent}"
-                                 Foreground="#6366F1" Background="Transparent" BorderThickness="0"/>
+                                 Foreground="#4F46E5" Background="Transparent" BorderThickness="0"/>
                 </Border>
                 <Grid Margin="0,6,0,0">
                     <TextBlock Text="{Binding StatusText}" FontSize="11" FontWeight="Medium" Foreground="#475569" HorizontalAlignment="Left"/>
-                    <TextBlock Text="{Binding DownloadPercent, StringFormat='{}{0}%'}" FontSize="11" FontWeight="SemiBold" Foreground="#6366F1" HorizontalAlignment="Right"/>
+                    <TextBlock Text="{Binding DownloadPercent, StringFormat='{}{0}%'}" FontSize="11" FontWeight="SemiBold" Foreground="#4F46E5" HorizontalAlignment="Right"/>
                 </Grid>
             </StackPanel>
 
@@ -118,7 +113,7 @@
                 <Button Grid.Column="0" Command="{Binding ViewReleaseNotesCommand}"
                         Background="Transparent" BorderThickness="0" Cursor="Hand"
                         HorizontalAlignment="Left" VerticalAlignment="Center">
-                    <TextBlock Text="View Release Notes" FontSize="11.5" Foreground="#6366F1" TextDecorations="Underline"/>
+                    <TextBlock Text="View Release Notes" FontSize="11.5" Foreground="#4F46E5" TextDecorations="Underline"/>
                 </Button>
 
                 <!-- Action Buttons: Later & Update Now -->
@@ -133,4 +128,5 @@
             </Grid>
         </Grid>
     </Border>
+    </Grid>
 </Window>

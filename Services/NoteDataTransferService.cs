@@ -52,19 +52,12 @@ public sealed class NoteDataTransferService
             if (!string.IsNullOrWhiteSpace(note.Description))
                 markdown.AppendLine().AppendLine(note.Description.TrimEnd()).AppendLine();
 
-            var tags = ReadStringArray(note.TagsJson);
+            var tags = NoteContent.ReadTags(note.TagsJson);
             if (tags.Length > 0)
                 markdown.Append("Tags: ").AppendLine(string.Join(", ", tags));
 
-            var checklist = ReadStringArray(note.ChecklistJson);
-            foreach (var item in checklist)
-            {
-                var done = item.StartsWith("[x]", StringComparison.OrdinalIgnoreCase);
-                var text = item.StartsWith("[x]", StringComparison.OrdinalIgnoreCase) || item.StartsWith("[ ]", StringComparison.Ordinal)
-                    ? item[3..].TrimStart()
-                    : item;
-                markdown.Append("- [").Append(done ? 'x' : ' ').Append("] ").AppendLine(text);
-            }
+            foreach (var step in NoteContent.ReadChecklist(note.ChecklistJson))
+                markdown.Append("- [").Append(step.IsDone ? 'x' : ' ').Append("] ").AppendLine(step.Text);
 
             markdown.AppendLine("---").AppendLine();
         }
@@ -88,13 +81,15 @@ public sealed class NoteDataTransferService
                 Title = source.Title.Trim(), Description = source.Description ?? string.Empty,
                 Color = IsHexColor(source.Color) ? source.Color : "#90CAF9",
                 Status = Enum.IsDefined(source.Status) ? source.Status : NoteStatus.Inbox,
+                SortOrder = source.SortOrder, IsPinned = source.IsPinned,
                 Priority = source.Priority is >= 0 and <= 2 ? source.Priority : 0,
                 DueAt = source.DueAt, ReminderEnabled = source.ReminderEnabled, ArchivedAt = source.ArchivedAt,
                 ReminderSentAt = source.ReminderSentAt,
                 ReminderSnoozedUntil = source.ReminderSnoozedUntil,
                 CreatedAt = source.CreatedAt == default ? DateTime.UtcNow : source.CreatedAt,
                 UpdatedAt = source.UpdatedAt == default ? DateTime.UtcNow : source.UpdatedAt,
-                TagsJson = NormalizeArray(source.TagsJson), ChecklistJson = NormalizeArray(source.ChecklistJson)
+                TagsJson = NoteContent.WriteStrings(NoteContent.ReadTags(source.TagsJson)),
+                ChecklistJson = NoteContent.WriteChecklist(NoteContent.ReadChecklist(source.ChecklistJson))
             });
         }
         await _notes.ImportNotesAsync(imports);
@@ -106,7 +101,7 @@ public sealed class NoteDataTransferService
         var document = await ReadDocumentAsync(path);
         var existing = await _notes.GetAllNotesAsync();
         var keys = existing.Select(note => Key(note.Title, note.Description)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var newNotes = document.Notes!.Where(note => !string.IsNullOrWhiteSpace(note.Title) && keys.Add(Key(note.Title, note.Description))).ToList();
+        var newNotes = document.Notes.Where(note => !string.IsNullOrWhiteSpace(note.Title) && keys.Add(Key(note.Title, note.Description))).ToList();
         return new NoteImportPreview(newNotes.Count, document.Notes.Count - newNotes.Count,
             string.Join(Environment.NewLine, newNotes.Take(5).Select(note => $"• {note.Title}")));
     }
@@ -124,19 +119,8 @@ public sealed class NoteDataTransferService
         return document;
     }
 
-    private static string NormalizeArray(string? json)
-    {
-        return JsonSerializer.Serialize(ReadStringArray(json));
-    }
-
-    private static string[] ReadStringArray(string? json)
-    {
-        try { return JsonSerializer.Deserialize<string[]>(json ?? "[]") ?? Array.Empty<string>(); }
-        catch (JsonException) { return Array.Empty<string>(); }
-    }
-
     private static string Key(string title, string? description) => $"{title.Trim()}\n{description?.Trim()}";
-    private static bool IsHexColor(string color) => color is { Length: 7 } && color[0] == '#' && color.Skip(1).All(Uri.IsHexDigit);
+    private static bool IsHexColor(string? color) => color is { Length: 7 } && color[0] == '#' && color.Skip(1).All(Uri.IsHexDigit);
 
     private static async Task AtomicWriteAsync(string path, string contents)
     {

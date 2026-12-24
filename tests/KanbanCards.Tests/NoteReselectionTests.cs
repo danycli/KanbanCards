@@ -356,7 +356,7 @@ public class NoteReselectionTests
     [Fact]
     public void NoteEditorWindow_InitializesAndHandlesLoadedEventWithoutCrashing()
     {
-        var thread = new System.Threading.Thread(() =>
+        Sta.Run(() =>
         {
             var noteService = new MockNoteService();
             var vm = new NoteEditorViewModel(noteService, new Note { Title = "Initial Focus" }, isNew: false);
@@ -368,9 +368,6 @@ public class NoteReselectionTests
 
             Assert.Equal("Initial Focus", window.ViewModel.Title);
         });
-        thread.SetApartmentState(System.Threading.ApartmentState.STA);
-        thread.Start();
-        thread.Join();
     }
 
     private class FailingMockNoteEditorWindow : MockNoteEditorWindow
