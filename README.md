@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/readme/hero.webp" alt="Kanban Cards. Sticky notes that know their place. Five colored notes fanned out like a hand of cards." width="100%" />
+<img src="assets/readme/banner.webp" alt="Kanban Cards. Sticky notes that know their place. Five colored notes fanned out like a hand of cards." width="100%" />
 
 <br/><br/>
 
@@ -23,7 +23,7 @@ Free and open source. No account, and your notes stay on your PC.
 
 Your cards rest as thin colored tabs on the edge of the screen. Move the mouse there and they slide out. Click one to edit it, or hit **New card** and start typing.
 
-<img src="assets/readme/edge-stack.webp" alt="Left, while you work: cards resting as thin tabs at the screen edge. Right, mouse at the edge: the same cards slid out, showing titles, lanes and due times." width="100%" />
+<img src="assets/readme/edge.webp" alt="Left, while you work: cards resting as thin tabs at the screen edge. Right, mouse at the edge: the same cards slid out, showing titles, lanes and due times." width="100%" />
 
 A **red dot** marks overdue cards, even while the stack is closed. Dock it on the left or right and set how fast it slides. When you play a game or present, it hides on that screen.
 
@@ -33,7 +33,7 @@ A **red dot** marks overdue cards, even while the stack is closed. Dock it on th
 
 The same cards, in four lanes: **Inbox → Next → Doing → Done**. Drag them around, pin the important ones, and archive what you're finished with.
 
-<img src="assets/readme/board.webp" alt="The board with colored cards in the Inbox, Next, Doing and Done lanes" width="100%" />
+<img src="assets/readme/lanes.webp" alt="The board with colored cards in the Inbox, Next, Doing and Done lanes" width="100%" />
 
 Search looks through titles, text, tags and checklist steps, with your words in any order. Filter by priority or due date to see only what matters today.
 
@@ -43,10 +43,7 @@ Search looks through titles, text, tags and checklist steps, with your words in 
 
 Checklists with progress, tags, priorities, and due dates with a time. It saves as you type. A reminder stays until you answer it, holds back while something is full screen, and skips cards you've already finished.
 
-<p>
-<img src="assets/readme/note-editor.webp" alt="A yellow note with a checklist, tags, lane, priority and a reminder" width="49%" />
-<img src="assets/readme/reminder.webp" alt="The date picker in the note's color, and a reminder with Snooze, Dismiss and Open" width="49%" align="right" />
-</p>
+<img src="assets/readme/note-and-reminder.webp" alt="Left: a yellow note with a checklist, tags, lane, priority and a reminder. Right: the date picker in the note's color, and a reminder with Snooze, Dismiss and Open." width="100%" />
 
 <br/>
 
