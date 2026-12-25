@@ -21,9 +21,18 @@
     <SolidColorBrush x:Key="SuccessBrush" Color="#15803D"/>
     <SolidColorBrush x:Key="SuccessSoftBrush" Color="#DCFCE7"/>
 
-    <!-- Translucent layers that take on the colour of the note underneath -->
-    <SolidColorBrush x:Key="PaperPanelBrush" Color="#80FFFFFF"/>
-    <SolidColorBrush x:Key="PaperFieldBrush" Color="#B3FFFFFF"/>
+    <!-- Dropdowns, popups and check boxes. The note window replaces these, and AccentBrush, with shades
+         of the note's own colour (see NoteEditorWindow.ApplyNoteColor), so use them as DynamicResource. -->
+    <SolidColorBrush x:Key="PopupBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="PopupLineBrush" Color="#E2E8F0"/>
+    <SolidColorBrush x:Key="PopupHoverBrush" Color="#EEF2FF"/>
+    <SolidColorBrush x:Key="PopupSelectedBrush" Color="#E0E7FF"/>
+    <SolidColorBrush x:Key="CheckFillBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="CheckLineBrush" Color="#A9B4C6"/>
+
+    <!-- Layers on the coloured paper of a note -->
+    <SolidColorBrush x:Key="PaperFieldBrush" Color="#140F172A"/>
+    <SolidColorBrush x:Key="PaperDangerBrush" Color="#701414"/>
     <SolidColorBrush x:Key="PaperLineBrush" Color="#1F0F172A"/>
     <SolidColorBrush x:Key="PaperMutedBrush" Color="#B3202A3C"/>
 

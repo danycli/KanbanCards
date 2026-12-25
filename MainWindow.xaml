@@ -57,7 +57,10 @@
                                     ToolTip="Archive" AutomationProperties.Name="Archive card"
                                     Command="{Binding DataContext.ToggleArchiveCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"/>
                         </Grid>
-                        <ComboBox Height="26" FontSize="11.5" HorizontalAlignment="Left" Width="86" Style="{StaticResource LaneStatusComboBoxStyle}"
+                        <ComboBox Height="26" FontSize="11.5" HorizontalAlignment="Left" Width="86" Style="{StaticResource SoftComboBoxStyle}"
+                                  ItemContainerStyle="{StaticResource LaneStatusItemStyle}" Foreground="{StaticResource InkBrush}"
+                                  Background="{Binding Color, Converter={StaticResource NoteTintConverter}, ConverterParameter=Chip}"
+                                  BorderBrush="{Binding Color, Converter={StaticResource NoteTintConverter}, ConverterParameter=Chip}"
                                   ItemsSource="{Binding DataContext.StatusOptions, RelativeSource={RelativeSource AncestorType=Window}}"
                                   SelectedItem="{Binding Status, Mode=OneWay}" SelectionChanged="StatusCombo_SelectionChanged"
                                   ToolTip="Move to another lane" AutomationProperties.Name="Lane"/>

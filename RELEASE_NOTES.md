@@ -1,3 +1,17 @@
+# KanbanCards v1.5.1 — Notes in their own color
+
+## Updated
+
+- Redesigned the note window: the white panels and boxes are gone, and every control, dropdown and the date picker now use a shade of the note's own color.
+- Lane, priority and due date share one size and shape, with a colored dot for the lane and a flag for the priority.
+- The lane boxes on board cards match the color of their card.
+
+## Fixed
+
+- Everything in a note lines up on the same left and right edge, including the color dots, checklist, tags and buttons.
+- The scroll bar in a note no longer pushes the text sideways when it appears.
+- The calendar no longer shows a white frame around the days.
+
 # KanbanCards v1.5.0 — A new look, and nothing gets lost
 
 ## Updated

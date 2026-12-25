@@ -155,6 +155,44 @@ public sealed class WindowRenderingTests(UiFixture ui)
     });
 
     [Theory]
+    [InlineData("#90CAF9")]
+    [InlineData("#FFF176")]
+    [InlineData("#F48FB1")]
+    public void Editor_ControlsFollowTheNoteColorAndShareTheirEdges(string color) => ui.Run(async () =>
+    {
+        var note = SampleNotes()[0];
+        var viewModel = new NoteEditorViewModel(new MockNoteService(), note, false, new MockSettingsService());
+        var window = new NoteEditorWindow(viewModel);
+        await ShowAsync(window, null);
+        viewModel.Color = color;
+        window.DuePopup.IsOpen = true;
+        await IdleAsync();
+
+        foreach (var root in new DependencyObject[] { window, window.DuePopup.Child })
+            Assert.DoesNotContain(Descendants<Border>(root), border => border.IsVisible && border.ActualWidth > 0 &&
+                (border.Background is SolidColorBrush { Color: { R: 255, G: 255, B: 255, A: > 0 } } ||
+                 border.BorderThickness.Left > 0 && border.BorderBrush is SolidColorBrush { Color: { R: 255, G: 255, B: 255, A: > 0 } }));
+
+        // The month picker behind the calendar's heading uses the same template.
+        window.DueCalendar.DisplayMode = CalendarMode.Year;
+        await IdleAsync();
+        Assert.Equal(12, Descendants<System.Windows.Controls.Primitives.CalendarButton>(window.DueCalendar).Count(button => button.IsVisible));
+        window.DuePopup.IsOpen = false;
+
+        Rect Bounds(FrameworkElement element) => element.TransformToAncestor(window.CardBorder).TransformBounds(new Rect(element.RenderSize));
+        var boxes = Descendants<ComboBox>(window).Where(box => box.IsVisible).Select(Bounds).OrderBy(box => box.Left).ToList();
+        var due = Bounds(window.DueButton);
+        var check = Bounds(Descendants<CheckBox>(window).First());
+        Assert.Equal(2, boxes.Count);
+        Assert.Equal(due.Left, boxes[0].Left, 1);
+        Assert.Equal(due.Right, boxes[1].Right, 1);
+        Assert.Equal(due.Height, boxes[0].Height, 1);
+        Assert.Equal(due.Left, check.Left, 1);
+        Assert.Equal(window.CardBorder.ActualWidth - due.Right, due.Left, 1);
+        window.Close();
+    });
+
+    [Theory]
     [InlineData("Right")]
     [InlineData("Left")]
     public void EdgeStack_OpensAndCloses(string side) => ui.Run(async () =>

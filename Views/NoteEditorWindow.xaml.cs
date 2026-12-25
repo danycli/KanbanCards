@@ -44,6 +44,8 @@ public partial class NoteEditorWindow : Window, INoteEditorWindow
         ViewModel = viewModel;
         DataContext = viewModel;
         viewModel.RequestClose += Close;
+        viewModel.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(NoteEditorViewModel.Color)) ApplyNoteColor(); };
+        ApplyNoteColor();
         viewModel.ConfirmDiscardDraft ??= () => PromptDialog.AskAboutDraft(this);
         viewModel.ConfirmDelete ??= () => PromptDialog.ConfirmDelete(this, viewModel.Note.SingleLineTitle);
 
@@ -54,6 +56,25 @@ public partial class NoteEditorWindow : Window, INoteEditorWindow
             TitleBox.CaretIndex = TitleBox.Text.Length;
             PlayOpenAnimation();
         };
+    }
+
+    /// <summary>
+    /// Gives every control in this window, dropdowns included, a shade of the note's own colour.
+    /// The styles look these keys up dynamically; other windows keep the values from Colors.xaml.
+    /// </summary>
+    private void ApplyNoteColor()
+    {
+        var converter = new Converters.NoteTintConverter();
+        void Set(string key, string shade) =>
+            Resources[key] = converter.Convert(ViewModel.Color, typeof(Brush), shade, System.Globalization.CultureInfo.InvariantCulture);
+        Set("AccentBrush", "Deep");
+        Set("CheckLineBrush", "Deep");
+        Set("PaperFieldBrush", "Field");
+        Set("PopupBrush", "Popup");
+        Set("PopupLineBrush", "Field");
+        Set("PopupHoverBrush", "Hover");
+        Set("PopupSelectedBrush", string.Empty);
+        Resources["CheckFillBrush"] = Brushes.Transparent;
     }
 
     /// <summary>
