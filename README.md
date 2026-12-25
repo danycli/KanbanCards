@@ -1,19 +1,19 @@
 <div align="center">
 
-<img src="assets/readme/hero.webp" alt="Kanban Cards: sticky notes that know their place. The board with four lanes of colored cards." width="100%" />
+<img src="assets/readme/hero.webp" alt="Kanban Cards. Sticky notes that know their place. Five colored notes fanned out like a hand of cards." width="100%" />
 
 <br/><br/>
 
-[![Latest release](https://img.shields.io/github/v/release/danycli/KanbanCards?style=for-the-badge&label=release&color=4F46E5)](https://github.com/danycli/KanbanCards/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/danycli/KanbanCards/total?style=for-the-badge&color=A5D6A7)](https://github.com/danycli/KanbanCards/releases)
-[![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-90CAF9?style=for-the-badge)](#install)
-[![MIT license](https://img.shields.io/badge/license-MIT-CE93D8?style=for-the-badge)](LICENSE)
-
-### [⬇ Download for Windows](https://github.com/danycli/KanbanCards/releases/latest/download/KanbanCardsSetup.exe)
+<a href="https://github.com/danycli/KanbanCards/releases/latest/download/KanbanCardsSetup.exe"><img src="assets/readme/download.webp" alt="Download for Windows" width="280" /></a>
 
 Free and open source. No account, and your notes stay on your PC.
 
-[What it does](#out-of-the-way-until-you-need-it) · [Install](#install) · [Shortcuts](#shortcuts) · [Your data](#your-data) · [Build it](#build-it-yourself)
+[![Latest release](https://img.shields.io/github/v/release/danycli/KanbanCards?style=flat-square&label=release&color=4F46E5)](https://github.com/danycli/KanbanCards/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/danycli/KanbanCards/total?style=flat-square&color=A5D6A7)](https://github.com/danycli/KanbanCards/releases)
+[![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-90CAF9?style=flat-square)](#install)
+[![MIT license](https://img.shields.io/badge/license-MIT-CE93D8?style=flat-square)](LICENSE)
+
+[Install](#install) · [Shortcuts](#shortcuts) · [Your data](#your-data) · [Build it](#build-it-yourself)
 
 </div>
 
@@ -23,36 +23,40 @@ Free and open source. No account, and your notes stay on your PC.
 
 Your cards rest as thin colored tabs on the edge of the screen. Move the mouse there and they slide out. Click one to edit it, or hit **New card** and start typing.
 
-<img src="assets/readme/edge-stack.webp" alt="Left: cards resting as thin tabs at the screen edge. Right: the same cards slid out, showing titles, lanes and due times." width="100%" />
+<img src="assets/readme/edge-stack.webp" alt="Left, while you work: cards resting as thin tabs at the screen edge. Right, mouse at the edge: the same cards slid out, showing titles, lanes and due times." width="100%" />
 
-- A **red dot** marks overdue cards, even while the stack is closed.
-- Dock it on the **left or right**, and set how fast it slides.
-- Playing a game or presenting? The stack hides on that screen.
+A **red dot** marks overdue cards, even while the stack is closed. Dock it on the left or right and set how fast it slides. When you play a game or present, it hides on that screen.
+
+<br/>
 
 ## A board for when things get serious
 
 The same cards, in four lanes: **Inbox → Next → Doing → Done**. Drag them around, pin the important ones, and archive what you're finished with.
 
-<img src="assets/readme/board.webp" alt="The board with cards in the Inbox, Next, Doing and Done lanes" width="100%" />
+<img src="assets/readme/board.webp" alt="The board with colored cards in the Inbox, Next, Doing and Done lanes" width="100%" />
 
 Search looks through titles, text, tags and checklist steps, with your words in any order. Filter by priority or due date to see only what matters today.
 
-## Notes that do a little more
+<br/>
 
-<table>
-<tr>
-<td width="50%" valign="top">
-<img src="assets/readme/note-editor.webp" alt="A yellow note with a checklist, tags, lane, priority and a reminder, next to the due date picker" width="100%" />
-<h3>Everything on one card</h3>
-Checklists with progress, tags, priorities, due dates with a time, and six colors. Start from a blank card or a template for meetings, daily plans and ideas. It saves as you type.
-</td>
-<td width="50%" valign="top">
-<img src="assets/readme/settings-reminder.webp" alt="The settings window and a reminder with Snooze, Dismiss and Open" width="100%" />
-<h3>Reminders that wait for you</h3>
-A reminder stays until you answer it, holds back while something is full screen, and skips cards you've already finished. Snooze it if now isn't the time.
-</td>
-</tr>
-</table>
+## Everything on one note
+
+Checklists with progress, tags, priorities, and due dates with a time. It saves as you type. A reminder stays until you answer it, holds back while something is full screen, and skips cards you've already finished.
+
+<p>
+<img src="assets/readme/note-editor.webp" alt="A yellow note with a checklist, tags, lane, priority and a reminder" width="49%" />
+<img src="assets/readme/reminder.webp" alt="The date picker in the note's color, and a reminder with Snooze, Dismiss and Open" width="49%" align="right" />
+</p>
+
+<br/>
+
+## Six colors, all the way through
+
+Pick a color and the whole note follows: boxes, buttons, menus and calendar. Start blank, or from a template for meetings, daily plans and ideas.
+
+<img src="assets/readme/colors.webp" alt="Six notes side by side in yellow, pink, blue, peach, green and lavender" width="100%" />
+
+<br/>
 
 ## Install
 
