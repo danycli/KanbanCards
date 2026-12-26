@@ -10,6 +10,7 @@ Free, open-source sticky notes for Windows that dock to the edge of your screen<
 
 [![Latest release](https://img.shields.io/github/v/release/danycli/KanbanCards?style=flat-square&label=release&color=4F46E5)](https://github.com/danycli/KanbanCards/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/danycli/KanbanCards/total?style=flat-square&color=A5D6A7)](https://github.com/danycli/KanbanCards/releases)
+[![Tests](https://img.shields.io/github/actions/workflow/status/danycli/KanbanCards/tests.yml?branch=main&style=flat-square&label=tests)](https://github.com/danycli/KanbanCards/actions/workflows/tests.yml)
 [![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-90CAF9?style=flat-square)](#install)
 [![MIT license](https://img.shields.io/badge/license-MIT-CE93D8?style=flat-square)](LICENSE)
 
