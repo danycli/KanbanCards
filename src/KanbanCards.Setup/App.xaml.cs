@@ -28,7 +28,7 @@ public partial class App : Application
             customDir = dirArg.Substring(5).Trim('\"');
         }
 
-        string currentExe = Environment.ProcessPath ?? "";
+        string currentExe = InstallerEngine.CurrentExecutable ?? "";
         string currentExeName = Path.GetFileName(currentExe).ToLowerInvariant();
 
         bool isUninstall = args.Any(a => a.Equals("--uninstall", StringComparison.OrdinalIgnoreCase) ||

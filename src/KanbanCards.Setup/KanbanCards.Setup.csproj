@@ -2,7 +2,10 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <!-- Releases ship the net48 build: Windows already has that framework, so setup needs no runtime of its own.
+         The net8.0 build exists for the tests, which can only reference that. -->
+    <TargetFrameworks>net8.0-windows;net48</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
@@ -10,6 +13,20 @@
     <RootNamespace>KanbanCards.Setup</RootNamespace>
     <AssemblyName>KanbanCardsSetup</AssemblyName>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net48'">
+    <!-- This framework has no null annotations of its own, so the net8.0 build does the null checks. -->
+    <Nullable>annotations</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Using Remove="System.Net.Http" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+  </ItemGroup>
 
   <ItemGroup>
     <Resource Include="..\..\AppIcon.ico" Link="AppIcon.ico" />

@@ -60,4 +60,36 @@ public class SetupAndInstallerTests
         // User notes and personal settings must NOT be deleted by default
         Assert.False(uninstallOpts.DeleteUserData);
     }
+
+    [Theory]
+    [InlineData("{}", true)]
+    [InlineData("{ \"Theme\": \"a, b\" }", false)]
+    [InlineData("{\r\n  \"StartWithWindows\": true,\r\n  \"AnimationSpeed\": 50\r\n}", false)]
+    [InlineData("{\"AnimationSpeed\":50,\"StartWithWindows\":false}", true)]
+    [InlineData("{ \"Note\": \"\\\"StartWithWindows\\\": true\" }", false)]
+    public void StartupPreference_ChangesOnlyItsOwnSetting(string json, bool enabled)
+    {
+        var before = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
+        var after = System.Text.Json.Nodes.JsonNode.Parse(InstallerEngine.WithStartupPreference(json, enabled)!)!.AsObject();
+
+        Assert.Equal(enabled, after["StartWithWindows"]!.GetValue<bool>());
+        before.Remove("StartWithWindows");
+        after.Remove("StartWithWindows");
+        Assert.Equal(before.ToJsonString(), after.ToJsonString());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("[1]")]
+    [InlineData("{ \"cut off\": ")]
+    public void StartupPreference_LeavesUnreadableSettingsAlone(string json) =>
+        Assert.Null(InstallerEngine.WithStartupPreference(json, true));
+
+    [Fact]
+    public void FolderPicker_StartsInTheClosestFolderThatExists()
+    {
+        var temp = Path.GetTempPath().TrimEnd('\\');
+        Assert.Equal(temp, FolderPicker.NearestExistingFolder(Path.Combine(temp, Guid.NewGuid().ToString(), "KanbanCards")));
+        Assert.Null(FolderPicker.NearestExistingFolder(" "));
+    }
 }

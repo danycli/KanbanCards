@@ -6,8 +6,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace KanbanCards.Setup.Services;
@@ -220,7 +219,7 @@ public static class InstallerEngine
     {
         var all = ReadManifest(installDir);
         all.UnionWith(files);
-        File.WriteAllLines(Path.Combine(installDir, ManifestFileName), all.Order(StringComparer.OrdinalIgnoreCase));
+        File.WriteAllLines(Path.Combine(installDir, ManifestFileName), all.OrderBy(file => file, StringComparer.OrdinalIgnoreCase));
     }
 
     private static HashSet<string> ReadManifest(string installDir)
@@ -305,7 +304,7 @@ public static class InstallerEngine
                 if (Directory.Exists(src) && File.Exists(Path.Combine(src, AppExecutableName)))
                 {
                     CopyDirectory(src, targetDir);
-                    WriteManifest(targetDir, Directory.GetFiles(src, "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(src, file)));
+                    WriteManifest(targetDir, Directory.GetFiles(src, "*", SearchOption.AllDirectories).Select(file => file.Substring(src.Length + 1)));
                     return;
                 }
             }
@@ -328,11 +327,24 @@ public static class InstallerEngine
         }
     }
 
+    /// <summary>The running setup file. Works on .NET Framework, which has no Environment.ProcessPath.</summary>
+    public static string? CurrentExecutable
+    {
+        get
+        {
+            using var process = Process.GetCurrentProcess();
+            return process.MainModule?.FileName;
+        }
+    }
+
     private static void SetupUninstaller(string installDir)
     {
         try
         {
-            var currentExe = Environment.ProcessPath;
+            // A release brings its own small uninstaller. Copying setup itself would store the whole app twice.
+            if (ReadPayloadNames().Contains(UninstallerExecutableName, StringComparer.OrdinalIgnoreCase)) return;
+
+            var currentExe = CurrentExecutable;
             if (!string.IsNullOrEmpty(currentExe) && File.Exists(currentExe))
             {
                 var targetUninstaller = Path.Combine(installDir, UninstallerExecutableName);
@@ -365,6 +377,23 @@ public static class InstallerEngine
         catch { }
     }
 
+    /// <summary>
+    /// Changes one switch in the app's settings and leaves the rest as it is, or returns null when the text
+    /// isn't a settings object. .NET Framework has no JSON library that setup could use without extra files.
+    /// </summary>
+    public static string? WithStartupPreference(string json, bool enabled)
+    {
+        var text = json.Trim();
+        if (!text.StartsWith("{", StringComparison.Ordinal) || !text.EndsWith("}", StringComparison.Ordinal)) return null;
+
+        var value = enabled ? "true" : "false";
+        var existing = new Regex(@"(""StartWithWindows""\s*:\s*)(true|false|null)\b");
+        if (existing.IsMatch(text)) return existing.Replace(text, "${1}" + value, 1);
+
+        var rest = text.Substring(1).TrimStart();
+        return "{\n  \"StartWithWindows\": " + value + (rest == "}" ? "\n}" : ",\n  " + rest);
+    }
+
     private static void PersistStartupPreference(bool enabled)
     {
         var settingsPath = Path.Combine(GetUserDataPath(), "settings.json");
@@ -372,21 +401,11 @@ public static class InstallerEngine
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
-            JsonObject settings;
-            if (File.Exists(settingsPath))
-            {
-                if (JsonNode.Parse(File.ReadAllText(settingsPath)) is not JsonObject existingSettings)
-                    return;
-                settings = existingSettings;
-            }
-            else
-            {
-                settings = new JsonObject();
-            }
-
-            settings["StartWithWindows"] = enabled;
-            File.WriteAllText(temporaryPath, settings.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(temporaryPath, settingsPath, overwrite: true);
+            var exists = File.Exists(settingsPath);
+            if (WithStartupPreference(exists ? File.ReadAllText(settingsPath) : "{}", enabled) is not { } json) return;
+            File.WriteAllText(temporaryPath, json);
+            if (exists) File.Replace(temporaryPath, settingsPath, null);
+            else File.Move(temporaryPath, settingsPath);
         }
         catch
         {

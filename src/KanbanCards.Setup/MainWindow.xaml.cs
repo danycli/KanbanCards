@@ -1,5 +1,4 @@
 using KanbanCards.Setup.Services;
-using Microsoft.Win32;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -58,15 +57,9 @@ public partial class MainWindow : Window
 
     private void Browse_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog
+        if (FolderPicker.Show(this, "Select Installation Folder", InstallPathBox.Text) is { } folder)
         {
-            Title = "Select Installation Folder",
-            InitialDirectory = InstallPathBox.Text
-        };
-
-        if (dialog.ShowDialog() == true)
-        {
-            InstallPathBox.Text = dialog.FolderName;
+            InstallPathBox.Text = folder;
         }
     }
 

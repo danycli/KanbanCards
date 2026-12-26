@@ -11,7 +11,8 @@ The supported release path is the native Windows setup application produced by `
 ### Key Characteristics
 - **Zero-UAC Deployment**: Installs to `%LocalAppData%\Programs\KanbanCards` by default, eliminating security barriers and enterprise privilege issues.
 - **Payload Embedding**: The self-contained payload archive (`app.zip`) is dynamically compiled and packaged directly into `KanbanCardsSetup.exe`.
-- **Integrated Uninstaller**: Copies itself as `uninstall.exe` to the destination directory and registers with Windows *Apps & Features* (Add/Remove Programs).
+- **No Runtime of Its Own**: Setup is built for .NET Framework 4.8, which Windows 11 and Windows 10 (version 1903 and later) include. That keeps the download at about 67 MB.
+- **Integrated Uninstaller**: The same program without the payload is installed as `uninstall.exe` (about 100 KB) and registered with Windows *Apps & Features* (Add/Remove Programs).
 - **Safe Data Retention**: When uninstalled, application binaries and shortcuts are removed cleanly, while the user's note database (`%LocalAppData%\KanbanCards\KanbanCards.db`) is safely preserved.
 
 ---
@@ -36,6 +37,7 @@ The installer and uninstaller support automated, unattended deployments:
 Installer/
 ├── build.ps1               # Builds the modern native setup bundle
 ├── verify.ps1              # Validates the versioned installer hash
+├── test.ps1                # Installs, updates and uninstalls for real (GitHub Actions only)
 ├── KanbanCards.iss         # Legacy Inno Setup recipe
 ├── README.md               # Installer documentation
 └── Output/<version>/
@@ -60,7 +62,7 @@ To build a fully self-contained installer (bundling the .NET 8 runtime):
 powershell -ExecutionPolicy Bypass -File .\Installer\build.ps1 -SelfContained
 ```
 
-Use `-SelfContained` for a GitHub release. The setup executable bundles and self-extracts its WPF native runtime files so the published asset can run by itself; the non-self-contained build is intended only for machines that already have the matching .NET 8 Desktop Runtime installed.
+Use `-SelfContained` for a GitHub release. The app inside then brings its own .NET 8 runtime; the non-self-contained build is intended only for machines that already have the matching .NET 8 Desktop Runtime installed.
 
 ---
 

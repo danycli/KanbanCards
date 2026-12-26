@@ -17,3 +17,18 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - run: dotnet test tests/KanbanCards.Tests --logger "console;verbosity=normal"
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: ./Installer/build.ps1 -SelfContained
+        shell: pwsh
+      - run: ./Installer/verify.ps1
+        shell: pwsh
+      - name: Install, update and uninstall
+        run: ./Installer/test.ps1
+        shell: pwsh
