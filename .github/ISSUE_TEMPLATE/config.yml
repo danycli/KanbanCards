@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question, or just saying hi
+    url: https://github.com/danycli/KanbanCards/discussions
+    about: Ask for help or show how you use it.

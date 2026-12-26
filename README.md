@@ -6,14 +6,14 @@
 
 <a href="https://github.com/danycli/KanbanCards/releases/latest/download/KanbanCardsSetup.exe"><img src="assets/readme/download.webp" alt="Download for Windows" width="280" /></a>
 
-Free and open source. No account, and your notes stay on your PC.
+Free, open-source sticky notes for Windows that dock to the edge of your screen<br/>and double as a Kanban board. No account, and your notes stay on your PC.
 
 [![Latest release](https://img.shields.io/github/v/release/danycli/KanbanCards?style=flat-square&label=release&color=4F46E5)](https://github.com/danycli/KanbanCards/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/danycli/KanbanCards/total?style=flat-square&color=A5D6A7)](https://github.com/danycli/KanbanCards/releases)
 [![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-90CAF9?style=flat-square)](#install)
 [![MIT license](https://img.shields.io/badge/license-MIT-CE93D8?style=flat-square)](LICENSE)
 
-[Install](#install) · [Shortcuts](#shortcuts) · [Your data](#your-data) · [Build it](#build-it-yourself)
+[Website](https://danycli.github.io/KanbanCards/) · [Install](#install) · [Shortcuts](#shortcuts) · [Your data](#your-data) · [Build it](#build-it-yourself)
 
 </div>
 
@@ -23,7 +23,7 @@ Free and open source. No account, and your notes stay on your PC.
 
 Your cards rest as thin colored tabs on the edge of the screen. Move the mouse there and they slide out. Click one to edit it, or hit **New card** and start typing.
 
-<img src="assets/readme/edge.webp" alt="Left, while you work: cards resting as thin tabs at the screen edge. Right, mouse at the edge: the same cards slid out, showing titles, lanes and due times." width="100%" />
+<img src="docs/img/demo.webp" alt="Demo: cards slide out from the screen edge, a new note is written, and its card is moved from Inbox to Doing on the board." width="100%" />
 
 A **red dot** marks overdue cards, even while the stack is closed. Dock it on the left or right and set how fast it slides. When you play a game or present, it hides on that screen.
 
@@ -153,7 +153,7 @@ flowchart LR
 
 ## Contributing
 
-Found a bug or have an idea? [Open an issue](https://github.com/danycli/KanbanCards/issues). Pull requests are welcome; please run the tests first.
+Found a bug or have an idea? [Open an issue](https://github.com/danycli/KanbanCards/issues/new/choose). Questions and screenshots of your setup go in [Discussions](https://github.com/danycli/KanbanCards/discussions). To change the code, start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 <div align="center">
 <br/>
