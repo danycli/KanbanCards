@@ -25,6 +25,7 @@ function Install([string]$File, [string[]]$More = @()) {
     if (-not $process.WaitForExit(180000)) { throw "Setup did not finish" }
     Check "setup finished ($([int]$time.Elapsed.TotalSeconds) s)" ($process.ExitCode -eq 0)
 }
+function StartupEntry { (Get-ItemProperty $runKey -ErrorAction SilentlyContinue).KanbanCards }
 function RunApp([string]$In) {
     $process = Start-Process "$In\KanbanCards.exe" -PassThru
     Start-Sleep 10
@@ -40,7 +41,7 @@ function Uninstall([string]$In) {
     Start-Process "$In\uninstall.exe" "--uninstall /SILENT" -Wait
     for ($i = 0; $i -lt 60 -and (Test-Path "$In\KanbanCards.exe"); $i++) { Start-Sleep 1 }
     for ($i = 0; $i -lt 60 -and (Get-Process uninstall -ErrorAction SilentlyContinue); $i++) { Start-Sleep 1 }
-    Check "shortcuts and registry entries are gone" (-not ((Test-Path $desktop) -or (Test-Path $startMenu) -or (Test-Path $uninstallKey) -or (Get-ItemProperty $runKey).KanbanCards))
+    Check "shortcuts and registry entries are gone" (-not ((Test-Path $desktop) -or (Test-Path $startMenu) -or (Test-Path $uninstallKey) -or (StartupEntry)))
     Check "cards are kept" (Test-Path "$data\KanbanCards.db")
 }
 
@@ -50,12 +51,12 @@ Invoke-WebRequest "https://github.com/danycli/KanbanCards/releases/latest/downlo
 Install $old
 RunApp $folder
 Remove-Item $desktop
-Remove-ItemProperty $runKey KanbanCards
+if (StartupEntry) { Remove-ItemProperty $runKey KanbanCards }
 '{ "AnimationSpeed": 42, "StartWithWindows": false }' | Set-Content "$data\settings.json"
 Install $setup
 $settings = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json
 Check "settings are kept" ($settings.AnimationSpeed -eq 42 -and $settings.StartWithWindows -eq $false)
-Check "removed shortcut and startup entry stay removed" (-not ((Test-Path $desktop) -or (Get-ItemProperty $runKey).KanbanCards))
+Check "removed shortcut and startup entry stay removed" (-not ((Test-Path $desktop) -or (StartupEntry)))
 Check "Windows shows version $version" ((Get-ItemProperty $uninstallKey).DisplayVersion -eq $version)
 Check "the uninstaller is small" ((Get-Item "$folder\uninstall.exe").Length -lt 1MB)
 RunApp $folder
@@ -67,7 +68,7 @@ $other = Join-Path $env:RUNNER_TEMP "My Tools\Kanban Cards"
 New-Item -ItemType Directory $other -Force | Out-Null
 "mine" | Set-Content "$other\my-own-file.txt"
 Install $setup @("/DIR=`"$other`"")
-Check "shortcuts and startup entry exist" ((Test-Path $desktop) -and (Test-Path $startMenu) -and (Get-ItemProperty $runKey).KanbanCards -eq "`"$other\KanbanCards.exe`"")
+Check "shortcuts and startup entry exist" ((Test-Path $desktop) -and (Test-Path $startMenu) -and (StartupEntry) -eq "`"$other\KanbanCards.exe`"")
 $link = (New-Object -ComObject WScript.Shell).CreateShortcut($desktop)
 Check "the shortcut opens the app" ($link.TargetPath -eq "$other\KanbanCards.exe")
 RunApp $other

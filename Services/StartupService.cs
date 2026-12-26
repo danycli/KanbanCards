@@ -22,8 +22,7 @@ public class StartupService : IStartupService
 
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
-            if (key == null) return;
+            using var key = Registry.CurrentUser.CreateSubKey(RunKey); // A new Windows account has no such key yet.
 
             if (!startWithWindows)
             {
