@@ -22,7 +22,7 @@ body:
     id: version
     attributes:
       label: Kanban Cards version
-      placeholder: 1.5.1
+      placeholder: 1.5.2
     validations:
       required: true
   - type: dropdown

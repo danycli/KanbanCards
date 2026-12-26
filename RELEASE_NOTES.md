@@ -1,3 +1,14 @@
+# KanbanCards v1.5.2 — A much smaller download
+
+## Updated
+
+- The download is 67 MB instead of 227 MB. Setup now uses the .NET Framework that Windows already includes, and leaves out languages the app doesn't use.
+- An installed app takes about 154 MB instead of about 400 MB, because the uninstaller is no longer a second copy of everything.
+
+## Fixed
+
+- "Start with Windows" now works on new Windows accounts, where it was silently skipped before.
+
 # KanbanCards v1.5.1 — Notes in their own color
 
 ## Updated

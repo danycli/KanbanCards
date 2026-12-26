@@ -1,7 +1,7 @@
 [Setup]
 AppId=KanbanCards
 AppName=KanbanCards
-AppVersion=1.5.1
+AppVersion=1.5.2
 AppPublisher=danycli
 DefaultDirName={autopf}\KanbanCards
 DefaultGroupName=KanbanCards

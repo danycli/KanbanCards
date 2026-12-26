@@ -17,7 +17,7 @@ public partial class MainWindow : Window
     public MainWindow(bool isUninstallMode, string targetDir)
     {
         InitializeComponent();
-        var version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "1.5.1";
+        var version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "1.5.2";
         VersionText.Text = $"v{version}";
         _isUninstallMode = isUninstallMode;
         _targetDir = targetDir;

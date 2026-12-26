@@ -58,7 +58,7 @@ Pick a color and the whole note follows: boxes, buttons, menus and calendar. Sta
 
 ## Install
 
-1. [Download **KanbanCardsSetup.exe**](https://github.com/danycli/KanbanCards/releases/latest/download/KanbanCardsSetup.exe) (about 230 MB, because everything it needs is included).
+1. [Download **KanbanCardsSetup.exe**](https://github.com/danycli/KanbanCards/releases/latest/download/KanbanCardsSetup.exe) (67 MB, with everything it needs included). It works on Windows 11, and on Windows 10 from version 1903.
 2. Run it. It installs for your user only, so no administrator password is needed.
 3. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd> and write your first card.
 
