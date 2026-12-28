@@ -4,6 +4,7 @@
              xmlns:local="clr-namespace:KanbanCards"
              xmlns:models="clr-namespace:KanbanCards.Models"
              xmlns:converters="clr-namespace:KanbanCards.Converters"
+             xmlns:views="clr-namespace:KanbanCards.Views"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
         <ResourceDictionary>
@@ -80,7 +81,7 @@
                                 <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False" StaysOpen="False"
                                        IsOpen="{TemplateBinding IsDropDownOpen}" PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}">
                                     <Border Background="{DynamicResource PopupBrush}" BorderBrush="{DynamicResource PopupLineBrush}" BorderThickness="1" CornerRadius="10" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
-                                            Padding="3" Margin="0,4,0,0">
+                                            Padding="3" Margin="0,4,0,8" views:PopIn.IsEnabled="True">
                                         <Border.Effect>
                                             <DropShadowEffect Color="#0F172A" Opacity="0.14" ShadowDepth="3" BlurRadius="12" Direction="270"/>
                                         </Border.Effect>
@@ -298,7 +299,8 @@
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
                             <Border x:Name="Surface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9">
+                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" RenderTransformOrigin="0.5,0.5">
+                                <Border.RenderTransform><ScaleTransform x:Name="Press"/></Border.RenderTransform>
                                 <Grid>
                                     <Border x:Name="Shade" Background="#0F172A" CornerRadius="8" Opacity="0"/>
                                     <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -307,7 +309,21 @@
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shade" Property="Opacity" Value="0.07"/></Trigger>
-                                <Trigger Property="IsPressed" Value="True"><Setter TargetName="Shade" Property="Opacity" Value="0.14"/></Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Shade" Property="Opacity" Value="0.14"/>
+                                    <Trigger.EnterActions>
+                                        <BeginStoryboard><Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleX" To="0.95" Duration="0:0:0.07"/>
+                                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleY" To="0.95" Duration="0:0:0.07"/>
+                                        </Storyboard></BeginStoryboard>
+                                    </Trigger.EnterActions>
+                                    <Trigger.ExitActions>
+                                        <BeginStoryboard><Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.22"><DoubleAnimation.EasingFunction><BackEase Amplitude="1.2" EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation>
+                                            <DoubleAnimation Storyboard.TargetName="Press" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.22"><DoubleAnimation.EasingFunction><BackEase Amplitude="1.2" EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation>
+                                        </Storyboard></BeginStoryboard>
+                                    </Trigger.ExitActions>
+                                </Trigger>
                                 <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="0.5"/></Trigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
@@ -337,7 +353,7 @@
             </Style>
 
             <Style x:Key="SecondaryButtonStyle" TargetType="Button" BasedOn="{StaticResource FlatButtonStyle}">
-                <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
+                <Setter Property="Background" Value="#174F46E5"/>
                 <Setter Property="Foreground" Value="{StaticResource BodyBrush}"/>
                 <Setter Property="FontWeight" Value="SemiBold"/>
                 <Setter Property="Padding" Value="16,8"/>
@@ -562,7 +578,7 @@
                     <Setter.Value>
                         <ControlTemplate TargetType="{x:Type ContextMenu}">
                             <Border Background="Transparent" Padding="6">
-                                <Border Background="White" CornerRadius="8" BorderBrush="#E2E8F0" BorderThickness="1" Padding="3,3">
+                                <Border Background="{StaticResource GlassCardBrush}" CornerRadius="11" BorderBrush="{StaticResource GlassCardLineBrush}" BorderThickness="1" Padding="4" views:PopIn.IsEnabled="True">
                                     <Border.Effect>
                                         <DropShadowEffect Color="#000000" Opacity="0.12" ShadowDepth="3" BlurRadius="12" Direction="270"/>
                                     </Border.Effect>
@@ -584,7 +600,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="{x:Type MenuItem}">
-                            <Border x:Name="ItemBorder" Background="Transparent" CornerRadius="5" Margin="0,1" Padding="8,4">
+                            <Border x:Name="ItemBorder" Background="Transparent" CornerRadius="7" Margin="0,1" Padding="10,6">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -595,7 +611,7 @@
                                                Foreground="{StaticResource MutedBrush}" Margin="14,0,0,0" Visibility="Collapsed"/>
                                     <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="2" AllowsTransparency="True" Focusable="False"
                                            IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
-                                        <Border Margin="6" Background="White" CornerRadius="8" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1" Padding="3" MinWidth="140">
+                                        <Border Margin="6" Background="{StaticResource GlassCardBrush}" CornerRadius="11" BorderBrush="{StaticResource GlassCardLineBrush}" BorderThickness="1" Padding="4" MinWidth="140" views:PopIn.IsEnabled="True">
                                             <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
                                         </Border>
                                     </Popup>
@@ -606,24 +622,12 @@
                             <ControlTemplate.Triggers>
                                 <Trigger Property="HasItems" Value="True"><Setter TargetName="SubmenuArrow" Property="Visibility" Value="Visible"/></Trigger>
                                 <Trigger Property="IsHighlighted" Value="True">
-                                    <Setter TargetName="ItemBorder" Property="Background" Value="#F1F5F9"/>
+                                    <Setter TargetName="ItemBorder" Property="Background" Value="#1A4F46E5"/>
                                 </Trigger>
                                 <Trigger Property="IsEnabled" Value="False">
                                     <Setter Property="Opacity" Value="0.5"/>
                                 </Trigger>
                             </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
-
-            <Style x:Key="ModernMenuSeparatorStyle" TargetType="{x:Type Separator}">
-                <Setter Property="OverridesDefaultStyle" Value="True"/>
-                <Setter Property="Margin" Value="4,2"/>
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="{x:Type Separator}">
-                            <Border Height="1" Background="#F1F5F9" SnapsToDevicePixels="True"/>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>

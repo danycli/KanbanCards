@@ -1,21 +1,18 @@
 using System;
 using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Threading;
-using KanbanCards.Services;
 
 namespace KanbanCards.Views;
 
 public partial class UpToDateNoticeWindow : Window
 {
     private const double ScreenMargin = 16.0;
-    private bool _isClosing;
     private DispatcherTimer? _autoCloseTimer;
 
     public UpToDateNoticeWindow()
     {
         InitializeComponent();
+        new WindowMotion(this, CardRoot, new Pose(X: 90, Scale: 0.94), new Pose(X: 70)).LeaveOnClosing();
         SizeChanged += (_, _) => PositionBottomRight();
     }
 
@@ -32,7 +29,7 @@ public partial class UpToDateNoticeWindow : Window
         _autoCloseTimer.Tick += (_, _) =>
         {
             _autoCloseTimer.Stop();
-            AnimateClose();
+            Close();
         };
         _autoCloseTimer.Start();
     }
@@ -40,7 +37,6 @@ public partial class UpToDateNoticeWindow : Window
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
         PositionBottomRight();
-        AnimateEntrance();
     }
 
     private void PositionBottomRight()
@@ -53,48 +49,9 @@ public partial class UpToDateNoticeWindow : Window
         Top = workArea.Bottom - height - ScreenMargin;
     }
 
-    private void AnimateEntrance()
-    {
-        Opacity = 0;
-        CardTranslate.Y = 25;
-
-        var fade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220))
-        {
-            EasingFunction = MotionSystem.CubicOut
-        };
-
-        var slide = new DoubleAnimation(25, 0, TimeSpan.FromMilliseconds(260))
-        {
-            EasingFunction = MotionSystem.CubicOut
-        };
-
-        BeginAnimation(OpacityProperty, fade);
-        CardTranslate.BeginAnimation(TranslateTransform.YProperty, slide);
-    }
-
     private void CloseButton_Click(object sender, RoutedEventArgs e)
     {
         _autoCloseTimer?.Stop();
-        AnimateClose();
-    }
-
-    private void AnimateClose()
-    {
-        if (_isClosing) return;
-        _isClosing = true;
-
-        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(180))
-        {
-            EasingFunction = MotionSystem.CubicIn
-        };
-
-        var slide = new DoubleAnimation(0, 20, TimeSpan.FromMilliseconds(180))
-        {
-            EasingFunction = MotionSystem.CubicIn
-        };
-
-        fade.Completed += (_, _) => Close();
-        BeginAnimation(OpacityProperty, fade);
-        CardTranslate.BeginAnimation(TranslateTransform.YProperty, slide);
+        Close();
     }
 }

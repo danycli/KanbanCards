@@ -18,6 +18,8 @@ public class AppSettings
     public string StackPosition { get; set; } = "Right";
     public bool AutoCheckForUpdates { get; set; } = true;
     public bool EnableReminders { get; set; } = true;
+    public bool PlayReminderSound { get; set; } = true;
+    public string ReminderSound { get; set; } = Services.ReminderSound.Default;
     public int EditorFontSize { get; set; } = 15;
     public bool CompactBoard { get; set; }
     public string? LastDismissedUpdateVersion { get; set; } = null;
@@ -30,6 +32,7 @@ public class AppSettings
     {
         AnimationSpeed = Math.Clamp(AnimationSpeed, 0, 100);
         EditorFontSize = Math.Clamp(EditorFontSize, MinEditorFontSize, MaxEditorFontSize);
+        ReminderSound = Services.ReminderSound.Normalize(ReminderSound);
         StackPosition = string.Equals(StackPosition, "Left", StringComparison.OrdinalIgnoreCase) ? "Left" : "Right";
         return this;
     }

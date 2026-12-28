@@ -9,7 +9,7 @@ namespace KanbanCards.Converters;
 /// <summary>
 /// Turns a note colour into a related brush. Parameter: "Paper" (a light tint for board cards),
 /// "Line" (its border), "Chip" (a control on that card), "Popup", "Field" and "Hover" (light to dark surfaces of the note window),
-/// "Deep" (a dark shade that carries white text), or nothing for the colour itself. Brushes are frozen and shared.
+/// "Deep" (a dark shade that carries white text), "Glass" (the colour, slightly see-through), "Edge" (the lit rim of that glass), or nothing for the colour itself. Brushes are frozen and shared.
 /// </summary>
 public sealed class NoteTintConverter : IValueConverter
 {
@@ -29,6 +29,8 @@ public sealed class NoteTintConverter : IValueConverter
             "Field" => Blend(key.Item1, Deepen(key.Item1), 0.13),
             "Hover" => Blend(key.Item1, Colors.White, 0.12),
             "Deep" => Deepen(key.Item1),
+            "Glass" => Color.FromArgb(0xF7, key.Item1.R, key.Item1.G, key.Item1.B),
+            "Edge" => Blend(key.Item1, Colors.White, 0.55),
             _ => key.Item1
         });
         brush.Freeze();

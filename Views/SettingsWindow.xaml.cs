@@ -15,17 +15,11 @@ public partial class SettingsWindow : Window
         if (initializeComponent)
         {
             InitializeComponent();
+            Glass.Attach(this);
+            _ = new MoveSway(this, Body);
         }
         DataContext = viewModel;
         Closed += (_, _) => viewModel.Flush();
-    }
-
-    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ChangedButton == MouseButton.Left)
-        {
-            DragMove();
-        }
     }
 
     private void Close_Click(object sender, RoutedEventArgs e)

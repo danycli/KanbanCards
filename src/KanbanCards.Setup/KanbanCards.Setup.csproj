@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <Resource Include="..\..\AppIcon.ico" Link="AppIcon.ico" />
+    <Resource Include="..\..\Resources\Logo.png" Link="Logo.png" />
   </ItemGroup>
 
   <ItemGroup>

@@ -105,6 +105,7 @@ public partial class App : Application
                 _services.GetRequiredService<ITrayService>().OpenMainWindow()));
 
             PrepareDatabase();
+            Motion.Preferences = _services.GetRequiredService<ISettingsService>().LoadSettings;
 
             var fullScreenMonitor = _services.GetRequiredService<IFullScreenMonitorService>();
             fullScreenMonitor.Start();

@@ -18,8 +18,8 @@
         <Grid.RenderTransform>
             <TranslateTransform x:Name="CardTranslate" Y="25"/>
         </Grid.RenderTransform>
-        <Border Style="{StaticResource FloatingShadowStyle}" CornerRadius="16"/>
-    <Border Background="White" CornerRadius="16" BorderThickness="1" BorderBrush="{StaticResource HairlineBrush}" Padding="18,16">
+        <Border Style="{StaticResource FloatingShadowStyle}" Background="{StaticResource GlassCardBrush}" CornerRadius="16"/>
+    <Border Background="{StaticResource SheenBrush}" CornerRadius="16" BorderThickness="1" BorderBrush="{StaticResource GlassCardLineBrush}" Padding="18,16">
 
         <Grid>
             <Grid.RowDefinitions>
@@ -39,9 +39,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- App Icon Container -->
-                <Border Grid.Column="0" Width="36" Height="36" CornerRadius="10" Background="#EEF2FF" Margin="0,0,12,0" VerticalAlignment="Center">
-                    <Image Source="pack://application:,,,/AppIcon.ico" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality"/>
-                </Border>
+                <Image Grid.Column="0" Source="/KanbanCards;component/Resources/Logo.png" Width="38" Height="38" Margin="0,0,12,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
 
                 <!-- Title & Version Pill -->
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -65,7 +63,7 @@
             </Grid>
 
             <!-- ROW 1: Release Notes Bullet Points -->
-            <Border Grid.Row="1" Background="#F8FAFC" CornerRadius="10" BorderBrush="#E2E8F0" BorderThickness="1" Padding="12,10" Margin="0,12,0,0">
+            <Border Grid.Row="1" Background="{StaticResource GlassFieldBrush}" CornerRadius="10" BorderBrush="{StaticResource GlassCardLineBrush}" BorderThickness="1" Padding="12,10" Margin="0,12,0,0">
                 <StackPanel>
                     <TextBlock Text="WHAT'S NEW" FontSize="10" FontWeight="Bold" Foreground="#566275" Margin="0,0,0,6"/>
                     <ItemsControl ItemsSource="{Binding Changes}">

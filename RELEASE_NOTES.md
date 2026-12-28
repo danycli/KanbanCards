@@ -1,3 +1,26 @@
+# KanbanCards v1.6.0 — Glass, motion and sound
+
+## New
+
+- Things move now. Cards wobble when you scroll, pop up when added, fly to their new lane and drop out when deleted. Notes swing while you drag them, and every window opens, closes, minimizes and maximizes with an animation. One switch in Settings turns it all off.
+- A frosted glass look: on Windows 11 your desktop shows through the board, the settings and the tray panel.
+- A new logo.
+- A new panel for the tray icon, with your open and overdue cards, quick actions, templates and switches. One click on the icon opens the board.
+- Reminders play a sound made for this app. Choose from three in Settings, or turn it off.
+- The board can be maximized, and snaps to the screen edges like any other window.
+
+## Updated
+
+- Adding a due date now turns its reminder on. You can switch it off right there.
+- Export files carry the date in their name, and large boards can be imported.
+
+## Fixed
+
+- Reminders appear on the minute they are due instead of up to 30 seconds later.
+- Importing no longer skips the second of two cards with the same content.
+- A damaged import file is explained in plain words, and your cards stay untouched.
+- Dates in a Markdown export are the same in every Windows language.
+
 # KanbanCards v1.5.2 — A much smaller download
 
 ## Updated

@@ -45,6 +45,7 @@ public class EditorService : IEditorService
     {
         _openWindows.RemoveAll(w =>
         {
+            if (w is NoteEditorWindow { IsLeaving: true }) return true; // Already saved; opening its card again needs a new window.
             if (w is Window win)
             {
                 return !win.IsLoaded && win.Visibility != Visibility.Visible;
@@ -208,8 +209,12 @@ public class EditorService : IEditorService
     [DllImport("shcore.dll")]
     private static extern int GetDpiForMonitor(IntPtr hmonitor, int dpiType, out uint dpiX, out uint dpiY);
 
-    internal static Rect GetTargetWorkArea()
+    internal static Rect GetTargetWorkArea() => GetTargetWorkArea(out _);
+
+    /// <summary>The usable part of the screen the pointer is on, and the pointer itself in the same units.</summary>
+    internal static Rect GetTargetWorkArea(out Point pointer)
     {
+        pointer = SystemParameters.WorkArea.BottomRight;
         try
         {
             if (GetCursorPos(out POINT pt))
@@ -240,6 +245,7 @@ public class EditorService : IEditorService
 
                         if (width > 0 && height > 0)
                         {
+                            pointer = new Point(pt.X / scaleX, pt.Y / scaleY);
                             return new Rect(
                                 mi.rcWork.Left / scaleX,
                                 mi.rcWork.Top / scaleY,

@@ -5,9 +5,9 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowActivated="False" ShowInTaskbar="False" ResizeMode="NoResize"
         FontFamily="{StaticResource AppFont}" MouseLeftButtonUp="Toast_Click" Cursor="Hand">
-    <Grid Margin="10">
-        <Border Style="{StaticResource FloatingShadowStyle}" CornerRadius="13"/>
-        <Border Background="White" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1" CornerRadius="13" Padding="14,12">
+    <Grid x:Name="Card" Margin="12">
+        <Border Style="{StaticResource FloatingShadowStyle}" Background="{StaticResource GlassCardBrush}" CornerRadius="13"/>
+        <Border Background="{StaticResource SheenBrush}" BorderBrush="{StaticResource GlassCardLineBrush}" BorderThickness="1" CornerRadius="13" Padding="14,12">
             <DockPanel>
                 <Border x:Name="Badge" DockPanel.Dock="Left" Width="28" Height="28" CornerRadius="9" Margin="0,0,12,0" VerticalAlignment="Center">
                     <TextBlock x:Name="Glyph" Style="{StaticResource IconTextStyle}" FontSize="13"/>

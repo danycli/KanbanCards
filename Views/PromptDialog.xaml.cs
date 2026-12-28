@@ -14,12 +14,15 @@ public enum PromptKind { Question, Danger, Error }
 /// <summary>The app's one modal prompt, used for every question and error so they all look and behave alike.</summary>
 public partial class PromptDialog : Window
 {
+    private readonly WindowMotion _motion;
     private int _choice = -1;
+    internal int Choice => _choice;
 
     /// <param name="buttons">Left to right. The last is the primary answer; the first is also chosen by Escape.</param>
     internal PromptDialog(PromptKind kind, string title, string message, params string[] buttons)
     {
         InitializeComponent();
+        _motion = new WindowMotion(this, Card, new Pose(Y: 14, Scale: 0.86), new Pose(Y: 6, Scale: 0.92)) { ExitTime = 120 }.LeaveOnClosing();
         Title = title;
         TitleText.Text = title;
         MessageText.Text = message;
@@ -43,7 +46,12 @@ public partial class PromptDialog : Window
                 IsDefault = isPrimary && kind != PromptKind.Danger,
                 Style = (Style)FindResource(!isPrimary ? "SecondaryButtonStyle" : kind == PromptKind.Danger ? "DangerButtonStyle" : "PrimaryButtonStyle")
             };
-            button.Click += (_, _) => { _choice = choice; DialogResult = true; };
+            button.Click += (_, _) =>
+            {
+                if (_motion.IsLeaving) return; // The first answer counts.
+                _choice = choice;
+                DialogResult = true;
+            };
             Buttons.Children.Add(button);
         }
         // A stray Enter must not delete anything, so a dangerous prompt starts on its safe answer.
@@ -85,6 +93,6 @@ public partial class PromptDialog : Window
 
     private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+        if (e.ButtonState == MouseButtonState.Pressed) _motion.DragMove(maxTilt: 1.6);
     }
 }

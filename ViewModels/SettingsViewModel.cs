@@ -82,8 +82,29 @@ public class SettingsViewModel : ViewModelBase
     public bool EnableReminders
     {
         get => _settings.EnableReminders;
-        set => Set(value, _settings.EnableReminders, settings => settings.EnableReminders = value);
+        set { if (Set(value, _settings.EnableReminders, settings => settings.EnableReminders = value)) OnPropertyChanged(nameof(CanChooseSound)); }
     }
+
+    public bool PlayReminderSound
+    {
+        get => _settings.PlayReminderSound;
+        set { if (Set(value, _settings.PlayReminderSound, settings => settings.PlayReminderSound = value)) OnPropertyChanged(nameof(CanChooseSound)); }
+    }
+
+    public bool CanChooseSound => EnableReminders && PlayReminderSound;
+    public string[] ReminderSounds => Services.ReminderSound.Names;
+
+    /// <summary>Choosing a sound plays it, because its name alone says little.</summary>
+    public string ReminderSound
+    {
+        get => _settings.ReminderSound;
+        set
+        {
+            if (value != null && Set(value, _settings.ReminderSound, settings => settings.ReminderSound = value)) Services.ReminderSound.Play(value);
+        }
+    }
+
+    public ICommand PlaySoundCommand { get; }
 
     public bool CompactBoard
     {
@@ -116,6 +137,7 @@ public class SettingsViewModel : ViewModelBase
         _updateService = updateService;
         _settings = _settingsService.LoadSettings();
 
+        PlaySoundCommand = new RelayCommand(_ => Services.ReminderSound.Play(ReminderSound));
         CheckForUpdatesCommand = new AsyncRelayCommand(async _ =>
         {
             if (IsCheckingUpdates) return;

@@ -17,6 +17,7 @@ public partial class EdgeStackWindow : Window
     private readonly ISettingsService _settingsService;
     private readonly IFullScreenMonitorService _fullScreenMonitorService;
     private readonly MotionCoordinator _motionCoordinator = new();
+    private readonly StackSway? _sway;
     private bool _isHovering;
     private string _lastAction = string.Empty;
 
@@ -39,6 +40,7 @@ public partial class EdgeStackWindow : Window
         if (initializeComponent)
         {
             InitializeComponent();
+            _sway = new StackSway(this, viewModel);
         }
         _viewModel = viewModel;
         _editorService = editorService;
@@ -61,8 +63,11 @@ public partial class EdgeStackWindow : Window
     }
 
     // New cards need their containers before they can slide to where the stack currently is.
-    private void OnStackChanged() =>
+    private void OnStackChanged()
+    {
+        _sway?.OnStackChanged();
         Dispatcher.InvokeAsync(() => UpdateExpandedState(_viewModel.IsExpanded), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
@@ -212,7 +217,9 @@ public partial class EdgeStackWindow : Window
             return;
         }
 
-        _viewModel.Scroll(e.Delta < 0 ? 1 : -1);
+        var direction = e.Delta < 0 ? 1 : -1;
+        if (!_viewModel.Scroll(direction)) _sway?.Bounce(direction); // Nothing further in that direction.
+        e.Handled = true;
     }
 
     private void UpdateExpandedState(bool expand)

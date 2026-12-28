@@ -78,9 +78,10 @@
                                     <MouseBinding MouseAction="LeftClick" Command="{Binding DataContext.EditNoteCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Note}"/>
                                 </Grid.InputBindings>
                                 <Border Style="{StaticResource EdgeShadeStyle}" CornerRadius="{Binding DataContext.NoteCornerRadius, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                                <Border Background="{Binding Note.Color, Converter={StaticResource NoteTintConverter}}" BorderBrush="#260F172A"
+                                <Border Background="{Binding Note.Color, Converter={StaticResource NoteTintConverter}, ConverterParameter=Glass}" BorderBrush="#260F172A"
                                         CornerRadius="{Binding DataContext.NoteCornerRadius, RelativeSource={RelativeSource AncestorType=Window}}"
                                         BorderThickness="{Binding DataContext.NoteBorderThickness, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                <Border Margin="1" Background="{StaticResource PaperLightBrush}" CornerRadius="{Binding DataContext.NoteCornerRadius, RelativeSource={RelativeSource AncestorType=Window}}"/>
                                 <!-- An overdue card is marked even while the stack is closed -->
                                 <Ellipse x:Name="OverdueDot" Width="7" Height="7" Fill="{StaticResource DangerBrush}" Margin="5,0" VerticalAlignment="Center" Visibility="Collapsed"
                                          HorizontalAlignment="{Binding DataContext.PlusHorizontalAlignment, RelativeSource={RelativeSource AncestorType=Window}}"/>
@@ -104,10 +105,12 @@
 
             <!-- New card. The outer element slides, the inner one scales, so the two animations never share a transform. -->
             <Border x:Name="AddButtonHost" Margin="{Binding CollapsedAddMargin}" HorizontalAlignment="{Binding StackAlignment}">
+                <Border x:Name="AddButtonSway">
                 <Grid Style="{StaticResource EdgeCardStyle}" AutomationProperties.Name="New card">
                     <Grid.InputBindings><MouseBinding MouseAction="LeftClick" Command="{Binding AddNoteCommand}"/></Grid.InputBindings>
                     <Border Style="{StaticResource EdgeShadeStyle}" CornerRadius="{Binding NoteCornerRadius}"/>
-                    <Border Background="{StaticResource AccentBrush}" CornerRadius="{Binding NoteCornerRadius}"/>
+                    <Border Background="{StaticResource AccentGlassBrush}" CornerRadius="{Binding NoteCornerRadius}"/>
+                    <Border Margin="1" Background="{StaticResource PaperLightBrush}" CornerRadius="{Binding NoteCornerRadius}"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="{Binding PlusHorizontalAlignment}" VerticalAlignment="Center" Margin="16,0" IsHitTestVisible="False">
                         <TextBlock Text="&#xE710;" Style="{StaticResource IconTextStyle}" FontSize="15" Foreground="White"/>
                         <StackPanel Style="{StaticResource EdgeLabelStyle}" Orientation="Horizontal" Visibility="{Binding IsExpanded, Converter={StaticResource BooleanToVisibilityConverter}}">
@@ -116,6 +119,7 @@
                         </StackPanel>
                     </StackPanel>
                 </Grid>
+                </Border>
             </Border>
         </StackPanel>
     </Grid>

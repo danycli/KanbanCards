@@ -317,7 +317,7 @@ public sealed class WindowRenderingTests(UiFixture ui)
         }
     }
 
-    private static void Save(Window window, string name) => Save((FrameworkElement)VisualTreeHelper.GetChild(window, 0), name);
+    internal static void Save(Window window, string name) => Save((FrameworkElement)VisualTreeHelper.GetChild(window, 0), name);
 
     private static void Save(FrameworkElement content, string name)
     {

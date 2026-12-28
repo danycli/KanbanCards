@@ -1,0 +1,121 @@
+<Window x:Class="KanbanCards.Views.TrayMenuWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Kanban Cards menu" Width="312" SizeToContent="Height" Background="{StaticResource GlassFallbackBrush}"
+        WindowStyle="SingleBorderWindow" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" WindowStartupLocation="Manual"
+        FontFamily="{StaticResource AppFont}" Foreground="{StaticResource InkBrush}">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" GlassFrameThickness="-1" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <!-- Tag is the icon -->
+        <Style x:Key="RowStyle" TargetType="Button" BasedOn="{StaticResource FlatButtonStyle}">
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}" Style="{StaticResource IconTextStyle}" FontSize="14" Width="18"
+                                       TextAlignment="Center" Foreground="{StaticResource AccentBrush}" Margin="0,1,12,0"/>
+                            <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SwitchStyle" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingStyle}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="Row" Background="Transparent" CornerRadius="9" Padding="10,0">
+                            <DockPanel>
+                                <Grid DockPanel.Dock="Right" Width="34" Height="20" VerticalAlignment="Center">
+                                    <Border x:Name="Track" Background="#8391A5" CornerRadius="10"/>
+                                    <Ellipse x:Name="Knob" Width="14" Height="14" Fill="White" HorizontalAlignment="Left" Margin="3,0"/>
+                                </Grid>
+                                <TextBlock Text="{TemplateBinding Tag}" Style="{StaticResource IconTextStyle}" FontSize="14" Width="18" TextAlignment="Center" Foreground="{StaticResource AccentBrush}" Margin="0,1,12,0"/>
+                                <TextBlock Text="{TemplateBinding Content}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#120F172A"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="GroupStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource PanelBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PanelLineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="13"/>
+            <Setter Property="Padding" Value="4"/>
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="Veil" Background="{StaticResource GlassVeilBrush}">
+        <StackPanel x:Name="Body" Margin="12" VerticalAlignment="Top" KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle">
+            <DockPanel Margin="4,2,4,12">
+                <Image Source="/KanbanCards;component/Resources/Logo.png" Width="38" Height="38" Margin="0,0,11,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Version}" FontSize="11" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Top" Margin="8,3,0,0"/>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Kanban Cards" FontSize="15" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Summary}" FontSize="12" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                </StackPanel>
+            </DockPanel>
+
+            <UniformGrid Columns="2" Margin="-3,0,-3,8">
+                <Button x:Name="NewCardButton" Command="{Binding NewCardCommand}" Style="{StaticResource PrimaryButtonStyle}" Height="66" Margin="3,0" AutomationProperties.Name="New card">
+                    <StackPanel>
+                        <TextBlock Text="&#xE710;" Style="{StaticResource IconTextStyle}" FontSize="17"/>
+                        <TextBlock Text="New card" FontSize="12.5" Margin="0,6,0,0" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Command="{Binding OpenBoardCommand}" Style="{StaticResource SecondaryButtonStyle}" Background="{StaticResource GlassFieldBrush}" Foreground="{StaticResource InkBrush}" Height="66" Margin="3,0" AutomationProperties.Name="Open board">
+                    <StackPanel>
+                        <TextBlock Text="&#xECA5;" Style="{StaticResource IconTextStyle}" FontSize="17" Foreground="{StaticResource AccentBrush}"/>
+                        <TextBlock Text="Open board" FontSize="12.5" Margin="0,6,0,0" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </UniformGrid>
+
+            <TextBlock Text="Start from a template" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource MutedBrush}" Margin="6,4,0,5"/>
+            <ItemsControl ItemsSource="{Binding Templates}" Focusable="False" Margin="-2,0,-2,10">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Content="{Binding Name}" Command="{Binding Command}" Style="{StaticResource SecondaryButtonStyle}" Foreground="{StaticResource AccentBrush}"
+                                FontSize="11.5" Height="30" Padding="2,0" Margin="2,0"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Border Style="{StaticResource GroupStyle}">
+                <StackPanel>
+                    <Button Content="Capture clipboard" Tag="&#xE77F;" Command="{Binding CaptureCommand}" Style="{StaticResource RowStyle}" AutomationProperties.Name="Capture clipboard"/>
+                    <CheckBox Content="Cards on the screen edge" Tag="&#xE90D;" IsChecked="{Binding ShowNotesOnDesktop}" Style="{StaticResource SwitchStyle}"/>
+                    <CheckBox Content="Reminder sound" Tag="&#xE767;" IsChecked="{Binding PlayReminderSound}" Style="{StaticResource SwitchStyle}"/>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource GroupStyle}" Margin="0,8,0,0">
+                <StackPanel>
+                    <Button Content="Settings" Tag="&#xE713;" Command="{Binding SettingsCommand}" Style="{StaticResource RowStyle}" AutomationProperties.Name="Settings"/>
+                    <Button Content="Check for updates" Tag="&#xE895;" Command="{Binding UpdateCommand}" Style="{StaticResource RowStyle}" AutomationProperties.Name="Check for updates"/>
+                    <Button Content="Exit" Tag="&#xE7E8;" Command="{Binding ExitCommand}" Style="{StaticResource RowStyle}" AutomationProperties.Name="Exit"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </Border>
+</Window>

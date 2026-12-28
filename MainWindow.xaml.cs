@@ -61,7 +61,7 @@ public partial class MainWindow : Window
     private async void ExportJson_Click(object sender, RoutedEventArgs e)
     {
         CloseDataMenu();
-        var dialog = new SaveFileDialog { Title = "Export Kanban Cards", Filter = "JSON export (*.json)|*.json", FileName = "kanban-cards-export.json", DefaultExt = ".json", AddExtension = true };
+        var dialog = new SaveFileDialog { Title = "Export Kanban Cards", Filter = "JSON export (*.json)|*.json", FileName = $"kanban-cards-{DateTime.Now:yyyy-MM-dd}.json", DefaultExt = ".json", AddExtension = true };
         if (dialog.ShowDialog(this) != true) return;
         try { await ((MainViewModel)DataContext).ExportJsonAsync(dialog.FileName); AppToastService.Show("JSON export complete", Path.GetFileName(dialog.FileName)); }
         catch (Exception ex) { PromptDialog.ShowError(this, "Export failed", ex.Message); }
@@ -70,7 +70,7 @@ public partial class MainWindow : Window
     private async void ExportMarkdown_Click(object sender, RoutedEventArgs e)
     {
         CloseDataMenu();
-        var dialog = new SaveFileDialog { Title = "Export Kanban Cards", Filter = "Markdown file (*.md)|*.md", FileName = "kanban-cards-export.md", DefaultExt = ".md", AddExtension = true };
+        var dialog = new SaveFileDialog { Title = "Export Kanban Cards", Filter = "Markdown file (*.md)|*.md", FileName = $"kanban-cards-{DateTime.Now:yyyy-MM-dd}.md", DefaultExt = ".md", AddExtension = true };
         if (dialog.ShowDialog(this) != true) return;
         try { await ((MainViewModel)DataContext).ExportMarkdownAsync(dialog.FileName); AppToastService.Show("Markdown export complete", Path.GetFileName(dialog.FileName)); }
         catch (Exception ex) { PromptDialog.ShowError(this, "Export failed", ex.Message); }
@@ -156,19 +156,23 @@ public partial class MainWindow : Window
         if (initializeComponent)
         {
             InitializeComponent();
+            Glass.Attach(this);
+            _ = new MoveSway(this, InboxLane, NextLane, DoingLane, DoneLane);
+            _ = new BoardMotion(CardOverlay, GetLaneLists(), new[] { viewModel.InboxNotes, viewModel.NextNotes, viewModel.DoingNotes, viewModel.DoneNotes });
+            StateChanged += (_, _) => FitMaximized();
         }
         _serviceProvider = serviceProvider;
         DataContext = viewModel;
         Activated += (_, _) => viewModel.RefreshTimeLabels();
     }
 
-    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ChangedButton == MouseButton.Left)
-        {
-            this.DragMove();
-        }
-    }
+    /// <summary>A maximized window reaches over the screen by the width of its frame, which must not cut anything off.</summary>
+    private void FitMaximized() => Frame.Margin = WindowState != WindowState.Maximized ? new Thickness() : new Thickness(
+        SystemParameters.WindowResizeBorderThickness.Left + 4, SystemParameters.WindowResizeBorderThickness.Top + 4,
+        SystemParameters.WindowResizeBorderThickness.Right + 4, SystemParameters.WindowResizeBorderThickness.Bottom + 4);
+
+    private void Maximize_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {

@@ -24,9 +24,9 @@ Free, open-source sticky notes for Windows that dock to the edge of your screen<
 
 Your cards rest as thin colored tabs on the edge of the screen. Move the mouse there and they slide out. Click one to edit it, or hit **New card** and start typing.
 
-<img src="docs/img/demo.webp" alt="Demo: cards slide out from the screen edge, a new note is written, and its card is moved from Inbox to Doing on the board." width="100%" />
+<img src="docs/img/demo.webp" alt="Demo: cards slide out from the screen edge and wobble while scrolling, a new note is written, and its card is moved from Inbox to Doing on the board." width="100%" />
 
-A **red dot** marks overdue cards, even while the stack is closed. Dock it on the left or right and set how fast it slides. When you play a game or present, it hides on that screen.
+A **red dot** marks overdue cards, even while the stack is closed. Scroll through a long stack and it wobbles. Dock it on the left or right and set how fast it moves, or turn the animations off. When you play a game or present, it hides on that screen.
 
 <br/>
 
@@ -56,9 +56,17 @@ Pick a color and the whole note follows: boxes, buttons, menus and calendar. Sta
 
 <br/>
 
+## Glass, and a sound of its own
+
+On Windows 11 your desktop shines through the board, the settings and the tray panel. Reminders play one of three sounds made for this app, and the tray icon opens a panel with everything one click away.
+
+<img src="assets/readme/glass.webp" alt="The tray panel with quick actions, templates and switches, next to the settings and a reminder" width="100%" />
+
+<br/>
+
 ## Install
 
-1. [Download **KanbanCardsSetup.exe**](https://github.com/danycli/KanbanCards/releases/latest/download/KanbanCardsSetup.exe) (67 MB, with everything it needs included). It works on Windows 11, and on Windows 10 from version 1903.
+1. [Download **KanbanCardsSetup.exe**](https://github.com/danycli/KanbanCards/releases/latest/download/KanbanCardsSetup.exe) (68 MB, with everything it needs included). It works on Windows 11, and on Windows 10 from version 1903.
 2. Run it. It installs for your user only, so no administrator password is needed.
 3. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd> and write your first card.
 

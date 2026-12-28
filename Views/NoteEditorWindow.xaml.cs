@@ -28,6 +28,10 @@ public partial class NoteEditorWindow : Window, INoteEditorWindow
 {
     private bool _isClosed;
     private bool _closePending;
+    private readonly WindowMotion? _motion;
+
+    /// <summary>Everything is stored and the window is on its way out.</summary>
+    internal bool IsLeaving => _motion?.IsLeaving == true;
 
     public NoteEditorViewModel ViewModel { get; }
 
@@ -40,6 +44,10 @@ public partial class NoteEditorWindow : Window, INoteEditorWindow
         if (initializeComponent)
         {
             InitializeComponent();
+            // An existing card slides out of the stack's side of the screen; a new one pops up.
+            _motion = new WindowMotion(this, Paper,
+                viewModel.IsNew ? new Pose(Y: 26, Scale: 0.72, Angle: -5) : new Pose(X: 24, Scale: 0.84, Angle: 2.5),
+                new Pose(X: 20, Y: 6, Scale: 0.86));
         }
         ViewModel = viewModel;
         DataContext = viewModel;
@@ -54,7 +62,6 @@ public partial class NoteEditorWindow : Window, INoteEditorWindow
             if (TitleBox == null) return;
             TitleBox.Focus();
             TitleBox.CaretIndex = TitleBox.Text.Length;
-            PlayOpenAnimation();
         };
     }
 
@@ -84,7 +91,15 @@ public partial class NoteEditorWindow : Window, INoteEditorWindow
     protected override async void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (e.Cancel || ViewModel.IsCloseApproved) return;
+        if (e.Cancel) return;
+        if (ViewModel.IsCloseApproved)
+        {
+            if (_motion == null) return;
+            // A deleted card is torn off and falls.
+            if (ViewModel.IsDeleted) { _motion.Exit = new Pose(X: -8, Y: 24, Scale: 0.55, Angle: 7); _motion.ExitTime = 260; }
+            _motion.Leave(e);
+            return;
+        }
 
         if (App.IsShuttingDown)
         {
@@ -201,14 +216,6 @@ public partial class NoteEditorWindow : Window, INoteEditorWindow
         e.Handled = true;
     }
 
-    private void PlayOpenAnimation()
-    {
-        if (!SystemParameters.ClientAreaAnimation) return;
-        CardTranslate.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(12, 0, TimeSpan.FromMilliseconds(140)) { EasingFunction = MotionSystem.CubicOut });
-        CardBorder.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(100)));
-    }
-
     internal void ResizeGrip_DragDelta(object sender, System.Windows.Controls.Primitives.DragDeltaEventArgs e)
     {
         this.Width = Math.Max(this.MinWidth, this.Width + e.HorizontalChange);
@@ -277,11 +284,8 @@ public partial class NoteEditorWindow : Window, INoteEditorWindow
             AnimateGrabState(isGrabbed: true);
             try
             {
-                this.DragMove();
-            }
-            catch (InvalidOperationException)
-            {
-                // Ignored if mouse button was released before DragMove completed
+                if (_motion != null) _motion.DragMove(maxTilt: 2.2);
+                else DragMove();
             }
             finally
             {

@@ -1,6 +1,7 @@
 using KanbanCards.Models;
 using KanbanCards.Views;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Threading;
@@ -23,7 +24,8 @@ public sealed class ReminderService : IReminderService
     private readonly ISettingsService _settings;
     private readonly IFullScreenMonitorService? _fullScreenMonitor;
     private readonly IEditorService? _editor;
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(30) };
+    private static readonly TimeSpan Pause = TimeSpan.FromSeconds(30);
+    private readonly DispatcherTimer _timer = new() { Interval = Pause };
     private ReminderToast? _toast;
     private Note? _current;
     private bool _checking;
@@ -72,10 +74,10 @@ public sealed class ReminderService : IReminderService
             var allowed = _settings.LoadSettings().EnableReminders;
             var hidden = _fullScreenMonitor?.IsFullScreenActive == true;
             var now = DateTime.UtcNow;
-            var due = allowed
-                ? (await _notes.GetAllNotesAsync()).Where(note => ShouldShowReminder(note, now)).OrderBy(note => note.DueAt).ToList()
-                : new();
+            var notes = allowed ? await _notes.GetAllNotesAsync() : new();
+            var due = notes.Where(note => ShouldShowReminder(note, now)).OrderBy(note => note.DueAt).ToList();
             if (!_isRunning) return;
+            _timer.Interval = NextCheck(notes, DateTime.UtcNow);
 
             // The card may have been finished, rescheduled or deleted while its reminder was on screen.
             if (_toast != null && due.All(note => note.Id != _current!.Id || note.DueAt != _current.DueAt)) _toast.Close();
@@ -102,7 +104,7 @@ public sealed class ReminderService : IReminderService
         {
             _toast = null;
             _current = null;
-            if (toast.Answer == ReminderAnswer.None) return;
+            if (toast.Answer == ReminderAnswer.None) { CheckSoon(); return; } // Its card changed; the next one may be waiting.
             try
             {
                 var now = DateTime.UtcNow;
@@ -114,6 +116,17 @@ public sealed class ReminderService : IReminderService
             CheckSoon();
         };
         ToastHost.Show(toast);
+        var settings = _settings.LoadSettings();
+        if (settings.PlayReminderSound) ReminderSound.Play(settings.ReminderSound);
+    }
+
+    /// <summary>The regular pause, or less when a reminder is due sooner, so it comes (and sounds) on the minute.</summary>
+    internal static TimeSpan NextCheck(IEnumerable<Note> notes, DateTime utcNow)
+    {
+        var next = notes.Where(note => note.ReminderEnabled && !note.IsArchived && !note.IsDone)
+            .Select(note => note.ReminderSentAt == null ? note.DueAt : note.ReminderSnoozedUntil)
+            .Where(time => time > utcNow).Min();
+        return next is { } time && time - utcNow < Pause ? time - utcNow + TimeSpan.FromMilliseconds(50) : Pause;
     }
 
     internal static bool ShouldShowReminder(Note note, DateTime utcNow) =>

@@ -5,13 +5,18 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowActivated="False" ShowInTaskbar="False" ResizeMode="NoResize"
         FontFamily="{StaticResource AppFont}">
-    <Grid Margin="10">
-        <Border Style="{StaticResource FloatingShadowStyle}" CornerRadius="14"/>
-        <Border Background="White" CornerRadius="14" BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1">
+    <Grid x:Name="Card" Margin="12">
+        <Border Style="{StaticResource FloatingShadowStyle}" Background="{StaticResource GlassCardBrush}" CornerRadius="14"/>
+        <Border Background="{StaticResource SheenBrush}" CornerRadius="14" BorderBrush="{StaticResource GlassCardLineBrush}" BorderThickness="1">
             <Grid>
-                <Border x:Name="ColorStrip" Width="5" HorizontalAlignment="Left" CornerRadius="13,0,0,13"/>
-                <StackPanel Margin="20,14,16,14">
-                    <TextBlock x:Name="DueText" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource DangerBrush}"/>
+                <Border x:Name="ColorStrip" Width="4" HorizontalAlignment="Left" Margin="8,12" CornerRadius="2"/>
+                <StackPanel Margin="24,14,16,14">
+                    <DockPanel>
+                        <TextBlock x:Name="Bell" Text="&#xEA8F;" Style="{StaticResource IconTextStyle}" FontSize="15" Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" RenderTransformOrigin="0.5,0.1">
+                            <TextBlock.RenderTransform><RotateTransform x:Name="BellTilt"/></TextBlock.RenderTransform>
+                        </TextBlock>
+                        <TextBlock x:Name="DueText" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource DangerBrush}" VerticalAlignment="Center"/>
+                    </DockPanel>
                     <TextBlock x:Name="TitleText" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource InkBrush}"
                                TextWrapping="Wrap" MaxHeight="42" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
                     <TextBlock x:Name="DetailText" FontSize="12" Foreground="{StaticResource MutedBrush}"

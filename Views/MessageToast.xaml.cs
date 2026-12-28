@@ -9,6 +9,7 @@ public partial class MessageToast : Window
     public MessageToast(string title, string message, bool isSuccess)
     {
         InitializeComponent();
+        new WindowMotion(this, Card, new Pose(X: 90, Scale: 0.94), new Pose(X: 70)).LeaveOnClosing();
         TitleText.Text = title;
         MessageText.Text = message;
         Glyph.Text = isSuccess ? "\uE73E" : "\uE946";

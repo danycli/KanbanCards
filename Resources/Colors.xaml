@@ -12,6 +12,35 @@
     <SolidColorBrush x:Key="HairlineBrush" Color="#E2E8F0"/>
     <SolidColorBrush x:Key="FieldBorderBrush" Color="#CBD5E1"/>
 
+    <!-- Glass. The veil lies over the blurred desktop (or, where Windows cannot blur, over the fallback) and keeps text readable. -->
+    <LinearGradientBrush x:Key="GlassFallbackBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#CDD8F8" Offset="0"/><GradientStop Color="#DDD3F5" Offset="0.5"/><GradientStop Color="#C9E4F3" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="GlassVeilBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#C2DCE4FF" Offset="0"/><GradientStop Color="#B4E8DFFD" Offset="0.5"/><GradientStop Color="#C2D6ECFB" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="PanelBrush" Color="#66FFFFFF"/>
+    <LinearGradientBrush x:Key="PanelLineBrush" StartPoint="0,0" EndPoint="0.4,1">
+        <GradientStop Color="#D9FFFFFF" Offset="0"/><GradientStop Color="#40FFFFFF" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="GlassFieldBrush" Color="#99FFFFFF"/>
+    <SolidColorBrush x:Key="GlassFieldLineBrush" Color="#8094A3C4"/>
+    <!-- Prompts and notices, which float on their own -->
+    <LinearGradientBrush x:Key="GlassCardBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#FBEFF2FF" Offset="0"/><GradientStop Color="#FBF3EEFD" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="GlassCardLineBrush" Color="#C7D0EC"/>
+    <!-- The light on the upper half of a pane -->
+    <LinearGradientBrush x:Key="SheenBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#59FFFFFF" Offset="0"/><GradientStop Color="#1AFFFFFF" Offset="0.45"/><GradientStop Color="#00FFFFFF" Offset="0.46"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="PaperLightBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#66FFFFFF" Offset="0"/><GradientStop Color="#0DFFFFFF" Offset="0.4"/><GradientStop Color="#000F172A" Offset="0.6"/><GradientStop Color="#0F0F172A" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="AccentGlassBrush" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#4F5DF0" Offset="0"/><GradientStop Color="#6D34DC" Offset="1"/>
+    </LinearGradientBrush>
+
     <!-- Accent and feedback -->
     <SolidColorBrush x:Key="AccentBrush" Color="#4F46E5"/>
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#EEF2FF"/>

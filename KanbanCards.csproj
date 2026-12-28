@@ -27,6 +27,8 @@
 
   <ItemGroup>
     <Resource Include="AppIcon.ico" />
+    <Resource Include="Resources\Logo.png" />
+    <Resource Include="Resources\Sounds\*.wav" />
     <None Update="AppIcon.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

@@ -62,6 +62,9 @@ public class NoteEditorViewModel : ViewModelBase, IDisposable
     /// <summary>True once the editor may go away: its content is stored, deleted or knowingly discarded.</summary>
     public bool IsCloseApproved { get; private set; }
 
+    /// <summary>The card is gone from the board, or was a draft that nobody kept.</summary>
+    public bool IsDeleted => _isDeleted;
+
     public string SaveError { get => _saveError; private set => SetProperty(ref _saveError, value); }
     public string SaveStatus { get => _saveStatus; private set => SetProperty(ref _saveStatus, value); }
 
@@ -534,6 +537,8 @@ public class NoteEditorViewModel : ViewModelBase, IDisposable
     {
         var due = local is { } value ? DateTime.SpecifyKind(value, DateTimeKind.Local).ToUniversalTime() : (DateTime?)null;
         if (_note.DueAt == due) return;
+        // Whoever adds a due date wants to hear about it; the box right below it turns that off again.
+        if (_note.DueAt is null && due > DateTime.UtcNow) _note.ReminderEnabled = true;
         _note.DueAt = due;
         if (due is null) _note.ReminderEnabled = false;
         foreach (var name in new[] { nameof(DueDate), nameof(DueTimeOptions), nameof(DueTime), nameof(HasDueDate), nameof(ReminderEnabled), nameof(DueHint), nameof(IsOverdue) })
